@@ -157,7 +157,7 @@ function Intake() {
               <button type="button" onClick={clean} className="w-full rounded-xl bg-lime-300 p-3 font-bold text-teal-950">
                 Remove background &amp; count pieces
               </button>
-              <p className="text-xs font-normal text-stone-600">Sends this photo to remove.bg and uses API credits. Leave space between garments for a better count.</p>
+              <p className="text-xs font-normal text-stone-600">Sends this photo to the configured background removal service and uses API credits. Leave space between garments for a better count.</p>
               {!photo && !processing && <button type="button" className="underline" onClick={() => { setPhoto(original); setError(""); }}>Use original photo</button>}
             </>}
             {pieces.length > 0 && <>

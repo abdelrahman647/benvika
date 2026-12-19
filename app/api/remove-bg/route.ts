@@ -2,7 +2,8 @@ import sharp from "sharp";
 import { separatePieces } from "./pieces";
 
 export async function POST(request: Request) {
-  const key = process.env.REMOVE_BG_API_KEY?.trim();
+  const leonardo = process.env.LEONARDO_API_KEY?.trim();
+  const key = leonardo || process.env.REMOVE_BG_API_KEY?.trim();
   if (!key) {
     return Response.json({ error: "Background removal is not configured." }, { status: 501 });
   }
@@ -31,19 +32,25 @@ export async function POST(request: Request) {
     return Response.json({ error: "Image exceeds 12 MB." }, { status: 413 });
   }
 
-  const body = new FormData();
-  body.append("image_file", file);
-  body.append("format", "png");
-  body.append("size", "auto");
   try {
-    const result = await fetch("https://api.remove.bg/v1.0/removebg", {
-      method: "POST",
-      headers: { "X-Api-Key": key },
-      body,
-      signal: AbortSignal.timeout(20000),
-    });
-    if (!result.ok) throw new Error("Background removal failed");
-    const png = await result.arrayBuffer();
+    const result = leonardo ? await requestLeonardo(file, leonardo) : await requestLegacy(file, key);
+    if (!result.ok) {
+      const error = [401, 403].includes(result.status) ? "Check the server API key and API access."
+        : result.status === 402 ? "Check the background removal API credit balance."
+        : result.status === 429 ? "Too many requests. Try again later."
+        : "Background removal failed. Try a smaller, clearer photo.";
+      return Response.json({ error }, { status: 502 });
+    }
+    let png: ArrayBuffer;
+    if (leonardo) {
+      const output = (await result.json()).generateSync?.results?.[0];
+      if (output?.contentType !== "image/png" || !output.dataB64) {
+        return Response.json({ error: "No cutout returned. Try another photo." }, { status: 422 });
+      }
+      png = Uint8Array.from(Buffer.from(output.dataB64, "base64")).buffer;
+    } else {
+      png = await result.arrayBuffer();
+    }
     if (form?.get("mode") !== "pieces") {
       const jpeg = await sharp(png, { limitInputPixels: 50000000 })
         .flatten({ background: "white" }).jpeg({ quality: 90 }).toBuffer();
@@ -63,4 +70,33 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "Could not process image." }, { status: 502 });
   }
+}
+
+// https://docs.leonardo.ai/docs/remove-bg
+async function requestLeonardo(file: File, key: string) {
+  const data = Buffer.from(await file.arrayBuffer()).toString("base64");
+  return fetch("https://cloud.leonardo.ai/api/rest/v2/generationssync", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      model: "remove-bg", public: false, ephemeral: true, base64: true,
+      parameters: {
+        size: "auto", type: "product", format: "png",
+        guidances: { image_reference: [{ image: { type: "BASE64", data } }] },
+      },
+    }),
+    redirect: "error",
+    signal: AbortSignal.timeout(30000),
+  });
+}
+
+function requestLegacy(file: File, key: string) {
+  const body = new FormData();
+  body.append("image_file", file);
+  body.append("format", "png");
+  body.append("size", "auto");
+  return fetch("https://api.remove.bg/v1.0/removebg", {
+    method: "POST", headers: { "X-Api-Key": key }, body,
+    redirect: "error", signal: AbortSignal.timeout(20000),
+  });
 }

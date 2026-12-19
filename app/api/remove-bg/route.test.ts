@@ -4,6 +4,7 @@ import { POST } from "./route";
 
 const fetchMock = vi.fn();
 beforeEach(() => {
+  vi.stubEnv("LEONARDO_API_KEY", "");
   vi.stubEnv("REMOVE_BG_API_KEY", "test-only");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.invalid");
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "test-public");
@@ -72,5 +73,30 @@ it("returns separate JPEG files for mobile intake with a single provider call", 
   const pieces = (await result.formData()).getAll("piece");
   expect(pieces).toHaveLength(2);
   expect(pieces.every(piece => piece instanceof File && piece.type === "image/jpeg")).toBe(true);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it("uses private Leonardo sync requests and reads the inline cutout", async () => {
+  vi.stubEnv("LEONARDO_API_KEY", "new-key");
+  const png = await sharp({ create: { width: 10, height: 10, channels: 4, background: "red" } }).png().toBuffer();
+  fetchMock.mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json({
+    generateSync: { results: [{ contentType: "image/png", dataB64: png.toString("base64") }] },
+  }));
+  const result = await POST(request(new Blob(["photo"], { type: "image/jpeg" })));
+  expect(result.headers.get("Content-Type")).toBe("image/jpeg");
+  const [url, options] = fetchMock.mock.calls[1];
+  expect(url).toBe("https://cloud.leonardo.ai/api/rest/v2/generationssync");
+  expect(options.headers.Authorization).toBe("Bearer new-key");
+  expect(JSON.parse(options.body)).toMatchObject({
+    public: false, ephemeral: true, base64: true, model: "remove-bg",
+    parameters: { guidances: { image_reference: [{ image: { type: "BASE64", data: "cGhvdG8=" } }] } },
+  });
+});
+
+it("does not send photos to a second provider when Leonardo returns no image", async () => {
+  vi.stubEnv("LEONARDO_API_KEY", "new-key");
+  fetchMock.mockResolvedValueOnce(Response.json(true))
+    .mockResolvedValueOnce(Response.json({ generateSync: { results: [] } }));
+  expect((await POST(request(new Blob(["photo"], { type: "image/jpeg" })))).status).toBe(422);
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
