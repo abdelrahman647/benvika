@@ -1,0 +1,15 @@
+@media screen and (max-width: 767px) {
+  body:has(.staff-shell) > header { display: none; }
+  body:has(.staff-shell) > main {
+    padding: 0 0 calc(76px + env(safe-area-inset-bottom));
+    background: #f6f7f4;
+    min-height: 100dvh;
+    overflow-wrap: anywhere;
+  }
+  .staff-shell { padding-top: calc(8px + env(safe-area-inset-top)); }
+  .staff-tabs { padding-bottom: env(safe-area-inset-bottom); }
+  body:has(.staff-shell) :is(input,select) { font-size: max(1rem, 16px); min-width: 0; }
+  body:has(.staff-shell) button { min-height: 44px; }
+  body:has(.staff-shell) :is(button,input,select,a) { scroll-margin-bottom: 100px; }
+  body:has(.staff-shell) main.min-h-dvh { min-height: calc(100dvh - 150px); }
+}

@@ -6,11 +6,11 @@ export default function LabelLayout({ children }: { children: ReactNode }) {
   return <>
     {children}
     <style>{`
-      main:has(~ #print-area) { min-height: 0; }
+
       #print-area {
         display: block;
         width: fit-content;
-        margin: 1rem auto 7rem;
+        margin: 1.5rem auto;
       }
       #print-area .label-card {
         padding: 2mm 4mm;
@@ -33,6 +33,7 @@ export default function LabelLayout({ children }: { children: ReactNode }) {
       @media print {
         @page { size: 60mm 40mm; margin: 0 !important; }
         html, body { min-height: 0 !important; }
+        body > * { display: none !important; }
         body > main {
           display: block !important;
           margin: 0 !important;

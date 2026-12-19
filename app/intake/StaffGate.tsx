@@ -1,5 +1,7 @@
 "use client";
 
+import Navigation from "@/app/mobile/Navigation";
+import "@/app/mobile/staff.css";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
@@ -59,10 +61,14 @@ export default function StaffGate({ children }: { children: ReactNode }) {
     }
   }
 
-  if (account === undefined) return <p role="status" className="p-8">Checking staff access…</p>;
+  if (account === undefined) return <p role="status" className="staff-shell p-8">Checking staff access…</p>;
   if (account) return <>
-    <div className="flex flex-wrap items-center justify-between gap-3 bg-teal-950 px-4 py-3 text-sm text-white">
-      <nav aria-label="Staff" className="flex flex-wrap gap-4">
+    <div className="staff-shell flex flex-wrap items-center justify-between gap-3 bg-teal-950 px-4 py-2 text-sm text-white">
+      <Link className="flex items-center gap-2 text-lg font-bold md:hidden" href="/mobile">
+        <span className="rounded-lg bg-lime-300 px-2 py-0.5 font-black text-teal-950">W</span> WekalaOS
+      </Link>
+      <nav aria-label="Staff" className="hidden flex-wrap gap-4 md:flex">
+        <Link href="/mobile">Staff home</Link>
         <Link href="/intake">Intake</Link>
         <Link href="/inventory">Inventory</Link>
         <Link href="/labels">Labels</Link>
@@ -76,11 +82,12 @@ export default function StaffGate({ children }: { children: ReactNode }) {
         if (error) setMessage(error.message);
       }}>Sign out</button>
     </div>
+    {verifiedId === account && <Navigation />}
     {verifiedId === account ? children : <p className="p-8" role="status">{message || "Checking staff access…"}</p>}
   </>;
 
   return (
-    <main className="grid min-h-[75vh] place-items-center bg-stone-100 p-4">
+    <main className="staff-shell grid min-h-[75vh] place-items-center bg-stone-100 p-4">
       <form onSubmit={authenticate} className="w-full max-w-sm space-y-5 rounded-2xl bg-white p-7 text-stone-900 shadow-sm">
         <p className="text-sm font-bold tracking-widest text-teal-800">WEKALA / STAFF</p>
         <h1 className="text-3xl font-bold">{signup ? "Create account" : "Staff sign in"}</h1>

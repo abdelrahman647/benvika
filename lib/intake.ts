@@ -2,23 +2,23 @@ import { generateSku } from "./sku";
 import { supabase } from "./supabase";
 import type { Seller } from "./types";
 
-async function preparePhoto(photo: File): Promise<Blob> {
+export async function cutOut(photo: File, signal: AbortSignal): Promise<File[]> {
   const body = new FormData();
   body.append("file", photo);
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return photo;
-    const response = await fetch("/api/remove-bg", {
-      method: "POST", body, headers: { Authorization: "Bearer " + session.access_token }, signal: AbortSignal.timeout(25000),
-    });
-    if (response.ok) {
-      const image = await response.blob();
-      if (image.size && image.type === "image/jpeg") return image;
-    }
-  } catch {
-    // Background removal is optional.
+  body.append("mode", "pieces");
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error("Sign in again to process this photo.");
+  const response = await fetch("/api/remove-bg", {
+    method: "POST", body, headers: { Authorization: "Bearer " + session.access_token }, signal,
+  });
+  if (!response.ok) {
+    const info = await response.json().catch(() => null);
+    throw new Error(info?.error || "Could not process this photo.");
   }
-  return photo;
+  const pieces = (await response.formData()).getAll("piece")
+    .filter((piece): piece is File => piece instanceof File && piece.type === "image/jpeg" && piece.size > 0);
+  if (!pieces.length) throw new Error("No pieces detected. Try a clearer photo.");
+  return pieces;
 }
 
 export async function submitItem(input: {
@@ -30,10 +30,9 @@ export async function submitItem(input: {
   photo: File;
 }): Promise<string> {
   if (!supabase) throw new Error("Supabase is not configured.");
-  const { seller, photo, name, color, size, price } = input;
+  const { seller, photo: image, name, color, size, price } = input;
   const bucket = supabase.storage.from("item-images");
   let sku = generateSku(seller.slug);
-  const image = await preparePhoto(photo);
 
   for (let attempt = 0; attempt <= 3; attempt++) {
     if (attempt) sku = generateSku(seller.slug);

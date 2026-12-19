@@ -1,5 +1,6 @@
 "use client";
 
+import Camera from "./Camera";
 import StaffGate from "@/app/intake/StaffGate";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -40,6 +41,7 @@ function POS() {
       const saved = sessionStorage.getItem("wekala.payment");
       if (!error && saved && Object.hasOwn(payments, saved)) setPayment(saved as PaymentMethod);
     }
+    if (window.matchMedia("(pointer: fine)").matches) scanner.current?.focus();
     void checkLedger();
     return () => { active = false; };
   }, []);
@@ -47,12 +49,16 @@ function POS() {
   function reset() {
     setSku("");
     setItem(null);
-    scanner.current?.focus();
+    if (window.matchMedia("(pointer: fine)").matches) scanner.current?.focus();
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const code = sku.trim().toUpperCase();
+    await checkout(sku.trim().toUpperCase());
+  }
+
+  async function checkout(code: string, fromCamera = false) {
+    if (fromCamera && item) return;
     if (pending.current || !code) return;
     pending.current = true;
     setBusy(true);
@@ -71,8 +77,9 @@ function POS() {
         }
         setItem(data);
         setSku(code);
-        scanner.current?.focus();
-        scanner.current?.select();
+        if (window.matchMedia("(pointer: fine)").matches) scanner.current?.focus();
+        if (window.matchMedia("(pointer: fine)").matches) scanner.current?.select();
+        else scanner.current?.blur();
         return;
       }
       if (ledger === null) return;
@@ -96,7 +103,7 @@ function POS() {
     } finally {
       pending.current = false;
       setBusy(false);
-      scanner.current?.focus();
+      if (window.matchMedia("(pointer: fine)").matches) scanner.current?.focus();
     }
   }
 
@@ -108,14 +115,15 @@ function POS() {
           if (e.key === "Escape" && !busy) { reset(); setMessage(""); }
         }}>
           <h1 className="font-bold tracking-widest text-teal-800">WEKALA / CHECKOUT</h1>
+          {!item && !busy && <Camera onScan={code => void checkout(code, true)} />}
           <label className="block text-xl font-semibold">Scan or enter SKU
-            <input autoFocus autoComplete="off" ref={scanner} value={sku} readOnly={busy}
+            <input autoComplete="off" ref={scanner} value={sku} readOnly={busy}
               onChange={e => { setSku(e.target.value); setItem(null); setMessage(""); }}
-              className="mt-2 w-full rounded-2xl border bg-white p-5 font-mono text-4xl uppercase focus:outline-4 focus:outline-teal-700" />
+              className="mt-2 w-full rounded-2xl border bg-white p-4 font-mono text-2xl sm:text-4xl uppercase focus:outline-4 focus:outline-teal-700" />
           </label>
           <p role="status" className={`text-3xl font-bold ${message === "Sold" ? "text-green-700" : "text-red-700"}`}>{message}</p>
           {item && <article className="space-y-3 rounded-2xl bg-white p-6 text-xl">
-            {item.image_url && <Image unoptimized src={item.image_url} alt={item.name} width={480} height={320} className="h-64 w-full object-contain" />}
+            {item.image_url && <Image unoptimized src={item.image_url} alt={item.name} width={480} height={320} className="h-36 sm:h-64 w-full object-contain" />}
             <p className="text-teal-800">{item.sellers?.name}</p>
             <h2 className="text-3xl font-bold">{item.name}</h2>
             <p>Size {item.size} · {item.color}</p>
@@ -131,7 +139,7 @@ function POS() {
                     onClick={() => {
                       setPayment(method as PaymentMethod);
                       sessionStorage.setItem("wekala.payment", method);
-                      scanner.current?.focus();
+                      if (window.matchMedia("(pointer: fine)").matches) scanner.current?.focus();
                     }}>{label}</button>
                 ))}
               </div>
@@ -140,7 +148,8 @@ function POS() {
           <button disabled={busy || !sku.trim() || (!!item && ledger === null)} className="w-full rounded-2xl bg-teal-900 p-5 text-3xl font-bold text-white disabled:opacity-50">
             {busy ? "Working…" : item ? "Sell" : "Find item"}
           </button>
-          <p className="text-lg">{item ? "Enter to confirm sale · Esc to cancel" : "Press Enter to look up an item"}</p>
+          {item && <button type="button" disabled={busy} className="w-full rounded-xl border bg-white p-3 font-semibold" onClick={reset}>Cancel checkout</button>}
+          <p className="hidden text-lg md:block">{item ? "Enter to confirm sale · Esc to cancel" : "Press Enter to look up an item"}</p>
         </form>
         <aside className="self-start rounded-2xl bg-white p-6">
           <div className="rounded-xl bg-teal-950 p-5 text-white">Session total

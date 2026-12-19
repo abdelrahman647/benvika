@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import StaffGate from "@/app/intake/StaffGate";
-import Image from "next/image";
+import { cameraJpeg, Preview } from "./Photo";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { submitItem } from "@/lib/intake";
+import { cutOut, submitItem } from "@/lib/intake";
 import { supabase } from "@/lib/supabase";
 import type { Seller } from "@/lib/types";
 
@@ -18,7 +18,11 @@ export default function Page() {
 function Intake() {
   const [sellers, setSellers] = useState<Seller[] | null>(null);
   const [sellerId, setSellerId] = useState("");
-  const [preview, setPreview] = useState("");
+  const [original, setOriginal] = useState<File>();
+  const [pieces, setPieces] = useState<File[]>([]);
+  const [photo, setPhoto] = useState<File>();
+  const [processing, setProcessing] = useState("");
+  const controller = useRef<AbortController | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<{ sku: string; name: string }>();
   const [busy, setBusy] = useState(false);
@@ -41,14 +45,51 @@ function Intake() {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  useEffect(() => () => controller.current?.abort(), []);
+
+  async function choose(file?: File) {
+    if (!file || processing || busy) return;
+    setProcessing("Preparing photo…");
+    setError("");
+    try {
+      const jpeg = await cameraJpeg(file);
+      setOriginal(jpeg);
+      setPhoto(jpeg);
+      setPieces([]);
+    } catch {
+      setError("Could not open that photo. Try a JPEG or PNG under 24 MB.");
+    } finally {
+      setProcessing("");
+    }
+  }
+
+  async function clean() {
+    if (!original || processing || busy) return;
+    const request = new AbortController();
+    controller.current = request;
+    const timer = setTimeout(() => request.abort(), 35000);
+    setProcessing("Removing background and counting pieces…");
+    setError("");
+    setPhoto(undefined);
+    try {
+      const results = await cutOut(original, request.signal);
+      setPieces(results);
+      setPhoto(results.length === 1 ? results[0] : undefined);
+    } catch (e) {
+      setError(request.signal.aborted ? "Photo processing timed out." :
+        e instanceof Error ? e.message : "Photo processing failed.");
+    } finally {
+      clearTimeout(timer);
+      setProcessing("");
+    }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current) return;
+    if (pending.current || processing) return;
     const form = new FormData(event.currentTarget);
     const seller = sellers?.find((s) => s.id === sellerId);
-    const photo = form.get("photo");
+
     const name = String(form.get("name") ?? "").trim();
     const color = String(form.get("color") ?? "").trim();
     const size = String(form.get("size") ?? "");
@@ -56,14 +97,16 @@ function Intake() {
     if (!seller || !name || !color || !size || !Number.isFinite(price) || price <= 0)
       return setError("Complete every field and enter a positive price.");
     if (!(photo instanceof File) || !photo.size || !photo.type.startsWith("image/"))
-      return setError("Choose an image file.");
+      return setError("Select a piece or choose a photo first.");
     pending.current = true;
     setBusy(true);
     setError("");
     try {
       const sku = await submitItem({ seller, photo, name, color, size, price });
       setSaved({ sku, name });
-      setPreview("");
+      setPhoto(undefined);
+      setOriginal(undefined);
+      setPieces(pieces.filter(piece => piece !== photo));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save item.");
     } finally {
@@ -78,7 +121,10 @@ function Intake() {
       <h1 className="font-mono text-[min(14vw,7rem)] font-bold">{saved.sku}</h1>
       <p className="break-all text-xl">{saved.name}</p>
       <Link className="rounded-xl border border-teal-600 p-3 font-bold" href={`/labels?sku=${encodeURIComponent(saved.sku)}`}>Print label</Link>
-      <button autoFocus className="rounded-xl bg-lime-300 p-4 font-bold text-teal-950" onClick={() => setSaved(undefined)}>Add another item</button>
+      <button autoFocus className="rounded-xl bg-lime-300 p-4 font-bold text-teal-950" onClick={() => {
+        setPhoto(pieces[0]);
+        setSaved(undefined);
+      }}>{pieces.length ? `Add next piece (${pieces.length} left)` : "Add another item"}</button>
     </main>
   );
 
@@ -87,22 +133,45 @@ function Intake() {
       <form onSubmit={save} className="mx-auto max-w-lg space-y-4">
         <p className="text-sm font-bold tracking-widest text-teal-800">WEKALA / INTAKE</p>
         <h1 className="text-3xl font-bold">Add an item</h1>
-        <fieldset disabled={busy} className="space-y-4 text-sm font-semibold">
+        <fieldset disabled={busy || !!processing} className="space-y-4 text-sm font-semibold">
           <label className="block">Seller
             <select required className={field} value={sellerId} onChange={e => setSellerId(e.target.value)} disabled={!sellers?.length}>
               <option value="">{!sellers ? "Loading sellers…" : sellers.length ? "Select seller" : "No sellers available"}</option>
               {sellers?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
-          <label className="relative flex min-h-36 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-teal-700 bg-teal-50 p-3 text-teal-900 focus-within:ring-2">
-            {preview && <Image unoptimized src={preview} alt="Item preview" width={240} height={200} className="h-48 object-contain" />}
-            {preview ? "Replace photo" : "+ Take or choose a photo"}
-            <input className="sr-only" required name="photo" type="file" accept="image/*" capture="environment"
-              onChange={e => {
-                const file = e.target.files?.[0];
-                setPreview(file?.type.startsWith("image/") ? URL.createObjectURL(file) : "");
-              }} />
-          </label>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              {["Take photo", "Choose photo"].map((title, i) =>
+                <label key={title} className="cursor-pointer rounded-xl border border-teal-800 bg-teal-50 px-2 py-4 text-center text-teal-950 focus-within:ring-2">
+                  {title}
+                  <input className="sr-only" type="file" accept="image/*" capture={i === 0 ? "environment" : undefined}
+                    onChange={event => {
+                      void choose(event.target.files?.[0]);
+                      event.target.value = "";
+                    }} />
+                </label>)}
+            </div>
+            {photo && <Preview photo={photo} />}
+            {original && !pieces.length && <>
+              <button type="button" onClick={clean} className="w-full rounded-xl bg-lime-300 p-3 font-bold text-teal-950">
+                Remove background &amp; count pieces
+              </button>
+              <p className="text-xs font-normal text-stone-600">Sends this photo to remove.bg and uses API credits. Leave space between garments for a better count.</p>
+              {!photo && !processing && <button type="button" className="underline" onClick={() => { setPhoto(original); setError(""); }}>Use original photo</button>}
+            </>}
+            {pieces.length > 0 && <>
+              <p role="status">{original ? "Estimated pieces" : "Remaining pieces"} · {pieces.length}</p>
+              <p className="font-normal">Check the cutout. Touching pieces may count as one. Each save creates one SKU.</p>
+              <div className="grid grid-cols-3 gap-2">
+                {pieces.map((piece, index) => <button key={index} type="button" aria-pressed={piece === photo}
+                  className="rounded-xl border-2 bg-white p-1 aria-pressed:border-teal-800" onClick={() => setPhoto(piece)}>
+                  <Preview small photo={piece} />Piece {index + 1}
+                </button>)}
+              </div>
+              {original && <button type="button" className="underline" onClick={() => { setPhoto(original); setPieces([]); }}>Discard cutouts and use original</button>}
+            </>}
+          </div>
           <label className="block">Item name<input required name="name" className={field} /></label>
           <div className="grid grid-cols-2 gap-3">
             <label>Color<input required name="color" className={field} /></label>
@@ -113,8 +182,9 @@ function Intake() {
           </div>
           <label className="block">Price (EGP)<input required type="number" name="price" inputMode="decimal" min="0.01" step="0.01" className={field} /></label>
         </fieldset>
+        {processing && <p role="status">{processing}</p>}
         {error && <p role="alert" className="text-red-700">{error}</p>}
-        <button disabled={busy || !sellers?.length} className={button}>{busy ? "Saving…" : "Add item"}</button>
+        <button disabled={busy || !!processing || !photo || !sellers?.length} className={button}>{busy ? "Saving…" : "Add item"}</button>
       </form>
     </main>
   );

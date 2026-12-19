@@ -57,3 +57,20 @@ it("composites transparent pixels onto white and returns JPEG", async () => {
   expect((await photo.raw().toBuffer()).every(channel => channel === 255)).toBe(true);
   expect(fetchMock.mock.calls[1][1].headers).toEqual({ "X-Api-Key": "test-only" });
 });
+
+it("returns separate JPEG files for mobile intake with a single provider call", async () => {
+  const png = await sharp(Buffer.from('<svg width="100" height="50" xmlns="http://www.w3.org/2000/svg"><rect width="25" height="40"/><rect x="60" width="25" height="40"/></svg>')).png().toBuffer();
+  fetchMock.mockResolvedValueOnce(Response.json(true))
+    .mockResolvedValueOnce(new Response(new Uint8Array(png)));
+  const input = request(new Blob([new Uint8Array(png)], { type: "image/png" }));
+  const form = await input.formData();
+  form.append("mode", "pieces");
+  const result = await POST(new Request(input.url, {
+    body: form, method: "POST", headers: { Authorization: "Bearer test" },
+  }));
+  expect(result.status).toBe(200);
+  const pieces = (await result.formData()).getAll("piece");
+  expect(pieces).toHaveLength(2);
+  expect(pieces.every(piece => piece instanceof File && piece.type === "image/jpeg")).toBe(true);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
