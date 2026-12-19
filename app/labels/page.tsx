@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import StaffGate from "@/app/intake/StaffGate";
 import JsBarcode from "jsbarcode";
 import type { ItemWithSeller } from "./types";
-import { canPrint, barcodeOptions } from "./labelUtils";
+import { canPrint, barcodeOptions, detectPriceChange, shouldBlockPrint } from "./labelUtils";
 
 function useDebounce<T>(value: T, delay: number) {
   const [debounced, setDebounced] = useState(value);
@@ -53,10 +53,21 @@ function LabelsContent() {
   const [error, setError] = useState("");
   const [printItem, setPrintItem] = useState<ItemWithSeller | null>(null);
   const [verifying, setVerifying] = useState(false);
+  const [priceChanged, setPriceChanged] = useState(false);
+
+  // Track version to prevent stale async responses from overwriting state
+  const searchVersionRef = useRef(0);
 
   const debouncedQuery = useDebounce(query, 300);
 
+  // Clear the prepared label whenever the search input changes
   useEffect(() => {
+    setPrintItem(null);
+    setPriceChanged(false);
+  }, [query]);
+
+  useEffect(() => {
+    const version = ++searchVersionRef.current;
     if (!debouncedQuery.trim()) {
       setResults([]);
       return;
@@ -70,6 +81,8 @@ function LabelsContent() {
       .ilike("sku", debouncedQuery.trim())
       .limit(20)
       .then(({ data, error: e }) => {
+        // Prevent outdated responses from restoring stale state
+        if (version !== searchVersionRef.current) return;
         if (!active) return;
         setSearching(false);
         if (e) {
@@ -91,40 +104,77 @@ function LabelsContent() {
     return () => { active = false; };
   }, [debouncedQuery]);
 
-  const handlePrint = useCallback(async (item: ItemWithSeller) => {
+  /**
+   * Final print click — recheck availability and price.
+   * If price changed, update the preview and require confirmation again.
+   * Block printing if sold or verification fails.
+   */
+  const handleFinalPrint = useCallback(async () => {
+    if (!printItem) return;
     setVerifying(true);
+    setError("");
     try {
-      // Recheck availability and price before printing
       const { data, error: checkErr } = await supabase
         .from("items")
-        .select("id, sku, name, color, size, price, status, seller_id, seller: sellers!inner (name)")
-        .eq("id", item.id)
+        .select("id, sku, name, color, size, price, image_url, status, created_at, seller_id, seller: sellers!inner (name)")
+        .eq("id", printItem.id)
         .single();
+
       if (checkErr) {
-        setError("Could not verify item before printing.");
+        setError("Verification failed. Could not recheck this item. Do not print.");
         setPrintItem(null);
         return;
       }
-      if (data.status !== "available") {
-        setError("This item is no longer available. It may have been sold.");
+
+      // Build the fresh item with seller name
+      const freshSeller = (data as unknown as Record<string, unknown>).seller as unknown as { name: string }[] | { name: string } | undefined;
+      const freshSellerName = Array.isArray(freshSeller) ? freshSeller[0]?.name : freshSeller?.name;
+      const updated: ItemWithSeller = {
+        id: data.id,
+        sku: data.sku,
+        name: data.name,
+        color: data.color,
+        size: data.size,
+        price: data.price,
+        image_url: (data as unknown as Record<string, unknown>).image_url as string | null,
+        status: data.status,
+        created_at: (data as unknown as Record<string, unknown>).created_at as string,
+        seller_id: data.seller_id,
+        seller_name: freshSellerName ?? printItem.seller_name,
+      };
+
+      // Block print if item is sold or has invalid price
+      const blockReason = shouldBlockPrint(updated);
+      if (blockReason) {
+        setError(blockReason);
         setPrintItem(null);
         return;
       }
-      const sellerArr = (data as unknown as Record<string, unknown>).seller as unknown as { name: string }[] | { name: string } | undefined;
-      const sellerName = Array.isArray(sellerArr) ? sellerArr[0]?.name : sellerArr?.name;
-      setPrintItem({
-        ...data,
-        image_url: (data as unknown as Record<string, unknown>).image_url ?? null,
-        created_at: (data as unknown as Record<string, unknown>).created_at ?? "",
-        seller_name: sellerName ?? "Unknown",
-      } as unknown as ItemWithSeller);
+
+      // Compare price — if it changed, update the preview and require re-confirmation
+      if (detectPriceChange(printItem, updated)) {
+        setPrintItem(updated);
+        setPriceChanged(true);
+        return;
+      }
+
+      setPrintItem(updated);
+      setPriceChanged(false);
+      // All clear — trigger print
+      window.print();
     } finally {
       setVerifying(false);
     }
-  }, []);
+  }, [printItem]);
 
-  const handlePrintClick = useCallback(() => {
-    window.print();
+  /**
+   * "Print Label" on an item card — prepares the label for preview.
+   * No verification here; verification happens on final Print click.
+   */
+  const handlePrepareLabel = useCallback((item: ItemWithSeller) => {
+    setPrintItem(item);
+    setPriceChanged(false);
+    setError("");
   }, []);
 
   return (
@@ -181,11 +231,10 @@ function LabelsContent() {
                   <p className="mt-1 font-mono text-xs text-stone-400">{item.sku}</p>
                   {printable ? (
                     <button
-                      onClick={() => handlePrint(item)}
-                      disabled={verifying}
-                      className="mt-2 w-full rounded-lg bg-teal-900 py-2 text-sm font-bold text-white disabled:opacity-50"
+                      onClick={() => handlePrepareLabel(item)}
+                      className="mt-2 w-full rounded-lg bg-teal-900 py-2 text-sm font-bold text-white"
                     >
-                      {verifying ? "Verifying…" : "Print Label"}
+                      Print Label
                     </button>
                   ) : (
                     <p className="mt-2 text-xs font-semibold text-red-600">
@@ -207,22 +256,32 @@ function LabelsContent() {
       )}
 
       {/* Controls hidden when printing */}
-      {printItem && !verifying && (
+      {printItem && (
         <div className="fixed inset-x-0 bottom-0 z-50 border-t border-stone-200 bg-white p-4 print:hidden">
           <div className="mx-auto flex max-w-lg items-center justify-between gap-4">
-            <p className="text-sm font-semibold text-stone-700">Label ready for print</p>
+            <div className="flex-1">
+              <p className="text-sm font-semibold text-stone-700">
+                Label ready — {printItem.sku}
+              </p>
+              {priceChanged && (
+                <p className="mt-1 text-xs font-semibold text-amber-700 bg-amber-50 rounded p-1.5">
+                  Price updated to {printItem.price.toFixed(2)} EGP. Review and click Print to confirm.
+                </p>
+              )}
+            </div>
             <div className="flex gap-3">
               <button
-                onClick={() => setPrintItem(null)}
+                onClick={() => { setPrintItem(null); setPriceChanged(false); }}
                 className="rounded-lg border border-stone-300 px-4 py-2 text-sm font-bold text-stone-700"
               >
                 Cancel
               </button>
               <button
-                onClick={handlePrintClick}
-                className="rounded-lg bg-teal-900 px-4 py-2 text-sm font-bold text-white"
+                onClick={handleFinalPrint}
+                disabled={verifying}
+                className="rounded-lg bg-teal-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
               >
-                Print
+                {verifying ? "Verifying…" : "Print"}
               </button>
             </div>
           </div>

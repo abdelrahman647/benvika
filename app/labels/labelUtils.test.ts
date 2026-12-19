@@ -1,5 +1,14 @@
 import { expect, it, describe } from "vitest";
-import { formatPrice, isSold, canPrint, buildLabelLines, validateSkuSearch, barcodeOptions } from "./labelUtils";
+import {
+  formatPrice,
+  isSold,
+  canPrint,
+  buildLabelLines,
+  validateSkuSearch,
+  barcodeOptions,
+  detectPriceChange,
+  shouldBlockPrint,
+} from "./labelUtils";
 import type { ItemWithSeller } from "./types";
 
 const baseItem: ItemWithSeller = {
@@ -84,6 +93,47 @@ describe("labelUtils", () => {
       expect(opts.width).toBe(2);
       expect(opts.displayValue).toBe(true);
       expect(opts.font).toBe("monospace");
+    });
+  });
+
+  // --- Regression tests for stale-label bug fixes ---
+
+  describe("detectPriceChange (regression)", () => {
+    it("returns false when price is the same", () => {
+      const fresh = { ...baseItem, price: 150 };
+      expect(detectPriceChange(baseItem, fresh)).toBe(false);
+    });
+    it("returns true when price increased", () => {
+      const fresh = { ...baseItem, price: 200 };
+      expect(detectPriceChange(baseItem, fresh)).toBe(true);
+    });
+    it("returns true when price decreased", () => {
+      const fresh = { ...baseItem, price: 99.99 };
+      expect(detectPriceChange(baseItem, fresh)).toBe(true);
+    });
+  });
+
+  describe("shouldBlockPrint (regression)", () => {
+    it("returns null for a valid available item", () => {
+      expect(shouldBlockPrint(baseItem)).toBeNull();
+    });
+    it("returns a block reason for sold items", () => {
+      const result = shouldBlockPrint({ ...baseItem, status: "sold" });
+      expect(result).not.toBeNull();
+      expect(result).toContain("no longer available");
+    });
+    it("returns a block reason for invalid price (zero)", () => {
+      const result = shouldBlockPrint({ ...baseItem, price: 0 });
+      expect(result).not.toBeNull();
+      expect(result).toContain("Invalid price");
+    });
+    it("returns a block reason for NaN price", () => {
+      const result = shouldBlockPrint({ ...baseItem, price: NaN });
+      expect(result).not.toBeNull();
+    });
+    it("returns a block reason for negative price", () => {
+      const result = shouldBlockPrint({ ...baseItem, price: -5 });
+      expect(result).not.toBeNull();
     });
   });
 });

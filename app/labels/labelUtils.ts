@@ -51,3 +51,13 @@ export function barcodeOptions(sku: string): {
     fontSize: 14,
   };
 }
+
+export function detectPriceChange(original: ItemWithSeller, fresh: ItemWithSeller): boolean {
+  return original.price !== fresh.price;
+}
+
+export function shouldBlockPrint(fresh: ItemWithSeller): string | null {
+  if (fresh.status === "sold") return "Item is no longer available. Do not print.";
+  if (!Number.isFinite(fresh.price) || fresh.price <= 0) return "Invalid price. Do not print.";
+  return null;
+}
