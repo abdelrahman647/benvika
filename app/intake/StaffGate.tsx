@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 
 export default function StaffGate({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<string | null | undefined>();
-  const [allowed, setAllowed] = useState(false);
+  const [verifiedId, setVerifiedId] = useState<string | null>(null);
   const [signup, setSignup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -16,7 +16,7 @@ export default function StaffGate({ children }: { children: ReactNode }) {
       const current = ++version;
       setAccount(session?.user.id ?? null);
       if (!session) {
-        setAllowed(false);
+        setVerifiedId(null);
         return;
       }
       // Run the RPC outside the auth callback's session lock.
@@ -24,7 +24,7 @@ export default function StaffGate({ children }: { children: ReactNode }) {
         if (current !== version) return;
         const result = await supabase.rpc("is_wekala_staff");
         if (current !== version) return;
-        setAllowed(result.data === true);
+        setVerifiedId(result.data === true ? session.user.id : null);
         setMessage(result.error ? "Could not verify staff access. Reload to retry."
           : result.data ? "" : "This account is not authorized for staff access.");
       }, 0);
@@ -68,7 +68,7 @@ export default function StaffGate({ children }: { children: ReactNode }) {
         if (error) setMessage(error.message);
       }}>Sign out</button>
     </div>
-    {allowed ? children : <p className="p-8" role="status">{message || "Checking staff access…"}</p>}
+    {verifiedId === account ? children : <p className="p-8" role="status">{message || "Checking staff access…"}</p>}
   </>;
 
   return (
