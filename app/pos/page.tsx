@@ -8,6 +8,7 @@ import { payments } from "@/app/dashboard/report";
 import type { Item, PaymentMethod } from "@/lib/types";
 
 type Product = Pick<Item, "sku" | "name" | "color" | "size" | "price" | "image_url" | "status"> & {
+  inventory_version?: number;
   sellers: { name: string } | null;
 };
 
@@ -60,7 +61,7 @@ function POS() {
       if (!supabase) throw new Error("Supabase is not configured.");
       if (!item) {
         const { data, error } = await supabase.from("items")
-          .select("sku,name,color,size,price,image_url,status,sellers(name)")
+          .select("*,sellers(name)")
           .eq("sku", code).maybeSingle<Product>();
         if (error) throw new Error(error.message);
         if (data?.status !== "available") {
@@ -76,7 +77,9 @@ function POS() {
       }
       if (ledger === null) return;
       // The pre-ledger function accepts only p_sku. Never retry an uncertain sale.
-      const args = ledger ? { p_sku: item.sku, p_payment_method: payment } : { p_sku: item.sku };
+      const args = item.inventory_version !== undefined
+        ? { p_sku: item.sku, p_payment_method: payment, p_version: item.inventory_version }
+        : ledger ? { p_sku: item.sku, p_payment_method: payment } : { p_sku: item.sku };
       const { data, error } = await supabase.rpc("sell_item", args);
       if (error) throw new Error(error.message);
       if (data === true) {
