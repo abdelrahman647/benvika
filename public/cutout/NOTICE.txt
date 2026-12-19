@@ -1,0 +1,4 @@
+U²-Net small model by Xuebin Qin et al., https://github.com/xuebinqin/U-2-Net
+ONNX conversion from https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+Apache License 2.0, see LICENSE.txt.
+ONNX Runtime Web by Microsoft, MIT, see ORT-LICENSE.txt.

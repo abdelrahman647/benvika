@@ -4,7 +4,8 @@ import Link from "next/link";
 import StaffGate from "@/app/intake/StaffGate";
 import { cameraJpeg, Preview } from "./Photo";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { cutOut, submitItem } from "@/lib/intake";
+import { localCutout } from "./localCutout";
+import { submitItem } from "@/lib/intake";
 import { supabase } from "@/lib/supabase";
 import type { Seller } from "@/lib/types";
 
@@ -67,12 +68,12 @@ function Intake() {
     if (!original || processing || busy) return;
     const request = new AbortController();
     controller.current = request;
-    const timer = setTimeout(() => request.abort(), 35000);
+    const timer = setTimeout(() => request.abort(), 90000);
     setProcessing("Removing background and counting pieces…");
     setError("");
     setPhoto(undefined);
     try {
-      const results = await cutOut(original, request.signal);
+      const results = await localCutout(original, request.signal);
       setPieces(results);
       setPhoto(results.length === 1 ? results[0] : undefined);
     } catch (e) {
@@ -157,7 +158,7 @@ function Intake() {
               <button type="button" onClick={clean} className="w-full rounded-xl bg-lime-300 p-3 font-bold text-teal-950">
                 Remove background &amp; count pieces
               </button>
-              <p className="text-xs font-normal text-stone-600">Sends this photo to the configured background removal service and uses API credits. Leave space between garments for a better count.</p>
+              <p className="text-xs font-normal text-stone-600">Free on this device. The first use downloads about 16 MB. Space items apart on a contrasting background.</p>
               {!photo && !processing && <button type="button" className="underline" onClick={() => { setPhoto(original); setError(""); }}>Use original photo</button>}
             </>}
             {pieces.length > 0 && <>

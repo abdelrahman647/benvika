@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
-// Resize before sending to storage or remove.bg and discard camera EXIF data.
+// Resize before sending to storage and discard camera EXIF data.
 export async function cameraJpeg(file: File) {
   if (!file.type.startsWith("image/") || file.size > 24 * 1024 * 1024) {
     throw new Error("Choose a photo smaller than 24 MB.");

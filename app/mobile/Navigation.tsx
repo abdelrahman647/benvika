@@ -26,7 +26,7 @@ const tabs = [["Home","/mobile"],["Stock","/inventory"],["Add","/intake"],
   ["Checkout","/pos"],["Sales","/dashboard"]] as const;
 
 export default function Navigation() {
-  const path = usePathname();
+  const path = usePathname().replace(/\/$/, "");
   return <nav aria-label="Mobile staff" className="staff-tabs fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-white md:hidden print:hidden">
     {tabs.map(([name, href]) => <Link key={name} href={href} aria-current={path === href ? "page" : undefined}
       className="flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold text-stone-500 aria-[current=page]:bg-teal-50 aria-[current=page]:text-teal-900">

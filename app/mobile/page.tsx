@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import Install from "./Install";
 import StaffGate from "@/app/intake/StaffGate";
 import { cairoDay, money, totals, type Day } from "@/app/dashboard/report";
 import { supabase } from "@/lib/supabase";
 import { Icon } from "./Navigation";
 
 export default function Mobile() {
-  return <StaffGate><Home /></StaffGate>;
+  return <><Install /><StaffGate><Home /></StaffGate></>;
 }
 
 function Home() {
@@ -71,10 +72,6 @@ function Home() {
           <Icon name={icon} /><span className="flex-1">{label}</span><Icon name="Next" />
         </Link>)}
     </div>
-    <details className="text-sm text-teal-800 [@media(display-mode:standalone)]:hidden">
-      <summary className="cursor-pointer py-3 font-semibold">Add WekalaOS to your home screen</summary>
-      Open this page over HTTPS. On iPhone, use Share in Safari. On Android, open the Chrome menu.
-      Choose Add to Home Screen and install or open as a web app. An internet connection is required.
-    </details>
+
   </div>;
 }

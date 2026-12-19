@@ -2,24 +2,6 @@ import { generateSku } from "./sku";
 import { supabase } from "./supabase";
 import type { Seller } from "./types";
 
-export async function cutOut(photo: File, signal: AbortSignal): Promise<File[]> {
-  const body = new FormData();
-  body.append("file", photo);
-  body.append("mode", "pieces");
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) throw new Error("Sign in again to process this photo.");
-  const response = await fetch("/api/remove-bg", {
-    method: "POST", body, headers: { Authorization: "Bearer " + session.access_token }, signal,
-  });
-  if (!response.ok) {
-    const info = await response.json().catch(() => null);
-    throw new Error(info?.error || "Could not process this photo.");
-  }
-  const pieces = (await response.formData()).getAll("piece")
-    .filter((piece): piece is File => piece instanceof File && piece.type === "image/jpeg" && piece.size > 0);
-  if (!pieces.length) throw new Error("No pieces detected. Try a clearer photo.");
-  return pieces;
-}
 
 export async function submitItem(input: {
   seller: Seller;

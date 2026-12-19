@@ -1,42 +1,16 @@
 import sharp from "sharp";
 
-type Region = { id: number; left: number; top: number; right: number; bottom: number; area: number };
+import { findRegions } from "../../../lib/regions";
 
 // Estimate separate pieces from the alpha mask. Touching garments count as one.
 export async function separatePieces(png: ArrayBuffer) {
   const { data, info: { width, height } } = await sharp(png, { limitInputPixels: 50000000 })
     .resize(1600, 1600, { fit: "inside", withoutEnlargement: true })
     .toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-  const pixels = width * height;
-  const ids = new Int32Array(pixels);
-  const queue = new Int32Array(pixels);
-  const regions: Region[] = [];
-  for (let i = 0; i < pixels; i++) {
-    if (ids[i] || data[4*i+3] < 48) continue;
-    const id = i+1;
-    let left = width, top = height, right = 0, bottom = 0, area = 1;
-    queue[0] = i;
-    ids[i] = id;
-    for (let q = 0; q < area; q++) {
-      const index = queue[q], x = index % width, y = Math.floor(index / width);
-      left = Math.min(left, x);
-      top = Math.min(top, y);
-      right = Math.max(right, x);
-      bottom = Math.max(bottom, y);
-      for (let row = Math.max(0, y-1); row <= Math.min(height-1, y+1); row++) {
-        for (let col = Math.max(0, x-1); col <= Math.min(width-1, x+1); col++) {
-          const next = row * width + col;
-          if (ids[next] || data[next*4+3] < 48) continue;
-          ids[next] = id;
-          queue[area++] = next;
-        }
-      }
-    }
-    if (area >= pixels * 0.005) regions.push({ id, left, top, right, bottom, area });
-  }
+  const { ids, regions } = findRegions(data, width, height);
   if (!regions.length || regions.length > 8) return [];
   const pieces: Buffer[] = [];
-  for (const region of regions.sort((a,b) => a.left - b.left || a.top - b.top)) {
+  for (const region of regions) {
     const w = region.right - region.left + 1, h = region.bottom - region.top + 1;
     const cut = Buffer.alloc(w*h*4);
     for (let y=0; y<h; y++) {

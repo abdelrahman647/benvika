@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "predev": "node scripts/mobile/runtime.mjs",
+    "prebuild": "node scripts/mobile/runtime.mjs",
+    "build:mobile": "node scripts/mobile/export.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.43.0",
@@ -15,6 +18,7 @@
     "@zxing/library": "^0.23.0",
     "jsbarcode": "^3.12.3",
     "next": "14.2.0",
+    "onnxruntime-web": "^1.22.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0",
     "sharp": "^0.35.6"
