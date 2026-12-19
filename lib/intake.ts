@@ -6,8 +6,10 @@ async function preparePhoto(photo: File): Promise<Blob> {
   const body = new FormData();
   body.append("file", photo);
   try {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return photo;
     const response = await fetch("/api/remove-bg", {
-      method: "POST", body, signal: AbortSignal.timeout(25000),
+      method: "POST", body, headers: { Authorization: "Bearer " + session.access_token }, signal: AbortSignal.timeout(25000),
     });
     if (response.ok) {
       const image = await response.blob();

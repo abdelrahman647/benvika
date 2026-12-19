@@ -1,5 +1,6 @@
 "use client";
 
+import StaffGate from "@/app/intake/StaffGate";
 import Image from "next/image";
 import { useRef, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
@@ -11,7 +12,11 @@ type Product = Pick<Item, "sku" | "name" | "color" | "size" | "price" | "image_u
 
 const money = new Intl.NumberFormat("en-EG", { style: "currency", currency: "EGP" });
 
-export default function POS() {
+export default function Page() {
+  return <StaffGate><POS /></StaffGate>;
+}
+
+function POS() {
   const scanner = useRef<HTMLInputElement>(null);
   const pending = useRef(false);
   const [sku, setSku] = useState("");

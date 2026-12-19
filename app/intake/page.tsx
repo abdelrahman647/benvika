@@ -1,5 +1,6 @@
 "use client";
 
+import StaffGate from "@/app/intake/StaffGate";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { submitItem } from "@/lib/intake";
@@ -9,7 +10,11 @@ import type { Seller } from "@/lib/types";
 const field = "mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-3 text-base font-normal focus:outline-teal-700";
 const button = "w-full rounded-xl bg-teal-900 p-4 font-bold text-white disabled:opacity-50";
 
-export default function Intake() {
+export default function Page() {
+  return <StaffGate><Intake /></StaffGate>;
+}
+
+function Intake() {
   const [sellers, setSellers] = useState<Seller[] | null>(null);
   const [sellerId, setSellerId] = useState("");
   const [preview, setPreview] = useState("");

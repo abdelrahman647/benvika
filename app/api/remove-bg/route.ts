@@ -6,6 +6,21 @@ export async function POST(request: Request) {
     return Response.json({ error: "Background removal is not configured." }, { status: 501 });
   }
 
+  const authorization = request.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) {
+    return Response.json({ error: "Sign in required." }, { status: 401 });
+  }
+  const access = await fetch(process.env.NEXT_PUBLIC_SUPABASE_URL + "/rest/v1/rpc/is_wekala_staff", {
+    method: "POST",
+    headers: { authorization, apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, "Content-Type": "application/json" },
+    body: "{}",
+    cache: "no-store",
+    redirect: "error",
+  }).catch(() => null);
+  if (!access?.ok || await access.json() !== true) {
+    return Response.json({ error: "Staff access required." }, { status: 403 });
+  }
+
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File) || !file.size || !file.type.startsWith("image/")) {
