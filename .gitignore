@@ -34,6 +34,8 @@ yarn-error.log*
 /apk-web/
 /apk-web-src/
 /wekalaos-mobile.zip
+/WekalaOS-mobile-cloudflare.zip
+/.wrangler-login.log
 
 # typescript
 *.tsbuildinfo
