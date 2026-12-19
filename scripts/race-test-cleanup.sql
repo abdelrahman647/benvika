@@ -1,0 +1,8 @@
+-- Optional, staging only. Substitute the exact test SKU and inspect before uncommenting.
+-- begin;
+-- delete from public.sales s using public.items i
+-- where s.item_id = i.id and i.sku = 'REPLACE_WITH_TEST_SKU'
+--   and i.sku like 'TST-%' and i.name = 'RACE TEST' and i.price = 1;
+-- delete from public.items where sku = 'REPLACE_WITH_TEST_SKU'
+--   and sku like 'TST-%' and name = 'RACE TEST' and price = 1;
+-- commit;
