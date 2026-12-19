@@ -65,24 +65,30 @@ async function diagnose() {
     ok: false, message: i ? "Missing configuration" : "Set both public Supabase variables",
   }));
   const client = import("@/lib/supabase").then(module => module.supabase);
+  const staffCheck = check(async () => {
+    const supabase = await client;
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) throw new Error(error?.name === "AuthSessionMissingError" ? "Signed out" : "Could not verify session");
+    const staff = await supabase.rpc("is_wekala_staff");
+    if (staff.error) throw new Error("Staff check failed");
+    if (staff.data !== true) throw new Error("Not staff · " + user.email);
+    return "Signed in · " + user.email;
+  });
   return Promise.all([
     check(async () => "Both public variables set"),
     check(async () => await count("sellers?select=id") + " sellers"),
     check(async () => await count("items?select=id&status=eq.available") + " available items"),
     check(storage),
+    staffCheck,
     check(async () => {
-      const supabase = await client;
-      const { data: { user }, error } = await supabase.auth.getUser();
-      if (error || !user) throw new Error(error?.name === "AuthSessionMissingError" ? "Signed out" : "Could not verify session");
-      const staff = await supabase.rpc("is_wekala_staff");
-      if (staff.error) throw new Error("Staff check failed");
-      if (staff.data !== true) throw new Error("Not staff · " + user.email);
-      return "Signed in · " + user.email;
-    }),
-    check(async () => {
+      const verified = await staffCheck;
+      if (!verified.ok) throw new Error("Staff verification required");
       const supabase = await client;
       const { data, error } = await supabase.rpc("sell_item", { p_sku: probe });
-      if (error) throw new Error(error.code === "42501" ? "Staff sign-in required" : "RPC failed · " + error.code);
+      if (error?.code === "42501") {
+        throw new Error("Sale permission denied · " + error.message);
+      }
+      if (error) throw new Error("RPC failed · " + (error.code || "connection error"));
       if (data !== false) throw new Error("Unexpected result for test SKU");
       return "Nonexistent SKU correctly rejected";
     }),
@@ -105,7 +111,7 @@ export default function StatusPage() {
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-teal-200">WekalaOS / System status</p>
           <h1 aria-live="polite" className="mt-2 text-3xl font-bold">
-            {!results ? "Checking systems…" : failures ? failures + " checks failing" : "All systems OK"}
+            {!results ? "Checking systems…" : failures === 1 ? "1 check failing" : failures ? failures + " checks failing" : "All systems OK"}
           </h1>
         </div>
         <button disabled={!results} onClick={() => { setResults(undefined); setAttempt(n => n + 1); }}
