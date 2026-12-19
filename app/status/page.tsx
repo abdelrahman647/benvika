@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, "");
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const labels = ["Environment", "Database", "Public read", "Storage", "Staff authentication", "Sell function"];
 const probe = "STATUS-CHECK-DOES-NOT-EXIST";
