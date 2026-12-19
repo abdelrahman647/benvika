@@ -30,6 +30,11 @@ yarn-error.log*
 # vercel
 .vercel
 
+# Capacitor / APK build artifacts (regenerable via `npm run apk:web`)
+/apk-web/
+/apk-web-src/
+/wekalaos-mobile.zip
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

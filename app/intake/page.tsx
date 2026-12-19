@@ -48,41 +48,50 @@ function Intake() {
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  async function choose(file?: File) {
-    if (!file || processing || busy) return;
-    setProcessing("Preparing photo…");
-    setError("");
-    try {
-      const jpeg = await cameraJpeg(file);
-      setOriginal(jpeg);
-      setPhoto(jpeg);
-      setPieces([]);
-    } catch {
-      setError("Could not open that photo. Try a JPEG or PNG under 24 MB.");
-    } finally {
-      setProcessing("");
-    }
-  }
+  // Client demo: warm the free cutout model while staff frame the garment, so the first cut is fast.
+  useEffect(() => {
+    void fetch("/cutout/u2netp.onnx", { method: "get" }).catch(() => {});
+  }, []);
 
-  async function clean() {
-    if (!original || processing || busy) return;
+  async function runCutout(source: File) {
+    if (processing || busy) return;
     const request = new AbortController();
     controller.current = request;
     const timer = setTimeout(() => request.abort(), 90000);
     setProcessing("Removing background and counting pieces…");
     setError("");
-    setPhoto(undefined);
     try {
-      const results = await localCutout(original, request.signal);
+      const results = await localCutout(source, request.signal);
+      if (request.signal.aborted) return;
       setPieces(results);
-      setPhoto(results.length === 1 ? results[0] : undefined);
+      // Keep a piece selected so the "After" preview always shows something.
+      setPhoto(results.length === 1 ? results[0] : source);
     } catch (e) {
-      setError(request.signal.aborted ? "Photo processing timed out." :
-        e instanceof Error ? e.message : "Photo processing failed.");
+      if (request.signal.aborted) { setError("Photo processing timed out."); return; }
+      setError(e instanceof Error ? e.message : "Photo processing failed.");
     } finally {
       clearTimeout(timer);
       setProcessing("");
     }
+  }
+
+  async function choose(file?: File) {
+    if (!file || processing || busy) return;
+    setProcessing("Preparing photo…");
+    setError("");
+    setPieces([]);
+    let jpeg: File;
+    try {
+      jpeg = await cameraJpeg(file);
+    } catch {
+      setProcessing("");
+      setError("Could not open that photo. Try a JPEG or PNG under 24 MB.");
+      return;
+    }
+    setOriginal(jpeg);
+    setPhoto(jpeg);
+    // Start the free on-device cutout as soon as the photo is ready.
+    await runCutout(jpeg);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -153,16 +162,26 @@ function Intake() {
                     }} />
                 </label>)}
             </div>
-            {photo && <Preview photo={photo} />}
-            {original && !pieces.length && <>
-              <button type="button" onClick={clean} className="w-full rounded-xl bg-lime-300 p-3 font-bold text-teal-950">
-                Remove background &amp; count pieces
-              </button>
-              <p className="text-xs font-normal text-stone-600">Free on this device. The first use downloads about 16 MB. Space items apart on a contrasting background.</p>
-              {!photo && !processing && <button type="button" className="underline" onClick={() => { setPhoto(original); setError(""); }}>Use original photo</button>}
-            </>}
+            {original && (
+              <div className="grid grid-cols-2 gap-2">
+                <figure className="m-0">
+                  <Preview photo={original} />
+                  <figcaption className="mt-1 text-center text-xs font-bold text-stone-500">Before</figcaption>
+                </figure>
+                <figure className="m-0">
+                  {photo ? <Preview photo={photo} /> : <div className="flex h-56 w-full items-center justify-center rounded-xl bg-white text-sm text-stone-400">Cutting out…</div>}
+                  <figcaption className={`mt-1 text-center text-xs font-bold ${processing ? "text-stone-400" : "text-teal-700"}`}>
+                    {processing ? "Cutting out…" : "After"}
+                  </figcaption>
+                </figure>
+              </div>
+            )}
+            <p className="text-xs font-normal text-stone-600">
+              Background removal is free on this device. The first use downloads about 16 MB.
+              Space items apart on a contrasting background for the cleanest cut.
+            </p>
             {pieces.length > 0 && <>
-              <p role="status">{original ? "Estimated pieces" : "Remaining pieces"} · {pieces.length}</p>
+              <p role="status">Estimated pieces · {pieces.length}</p>
               <p className="font-normal">Check the cutout. Touching pieces may count as one. Each save creates one SKU.</p>
               <div className="grid grid-cols-3 gap-2">
                 {pieces.map((piece, index) => <button key={index} type="button" aria-pressed={piece === photo}
@@ -170,7 +189,10 @@ function Intake() {
                   <Preview small photo={piece} />Piece {index + 1}
                 </button>)}
               </div>
-              {original && <button type="button" className="underline" onClick={() => { setPhoto(original); setPieces([]); }}>Discard cutouts and use original</button>}
+              <div className="flex justify-between">
+                <button type="button" className="underline" onClick={() => original && runCutout(original)}>Re-cut</button>
+                <button type="button" className="underline" onClick={() => { setPhoto(original); setPieces([]); }}>Use original instead</button>
+              </div>
             </>}
           </div>
           <label className="block">Item name<input required name="name" className={field} /></label>
