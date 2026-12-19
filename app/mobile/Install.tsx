@@ -29,5 +29,8 @@ export default function Install() {
         <p className="mb-2">Open this HTTPS page directly in your browser. On iPhone, use Safari → Share → Add to Home Screen and enable Open as Web App. On Android, use Chrome → ⋮ → Add to Home screen → Install.</p>
         <p>Internet is required for inventory and sales.</p>
       </details>}
+    <p className="pb-2 text-center">
+      <a href="/download/WekalaOS.apk" download className="font-bold underline">Download Android APK</a>
+    </p>
   </div>;
 }

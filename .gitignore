@@ -47,3 +47,7 @@ next-env.d.ts
 /public/cutout/ort*.wasm
 /public/cutout/ort*.mjs
 /.staff-export/
+
+/WekalaOS.apk
+
+/.wrangler/

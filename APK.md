@@ -6,7 +6,7 @@ and the ONNX runtime ship *inside* the APK, so background removal works offline;
 sign-in and inventory still need internet.
 
 The Android project is already scaffolded in `android/`. You just need a machine with:
-- Android Studio (or Android SDK) + **JDK 17**
+- Android Studio (or Android SDK) + **JDK 21**
 - Node 18+
 
 ## 1. Build the web bundle into the APK's webDir
