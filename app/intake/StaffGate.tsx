@@ -1,0 +1,98 @@
+"use client";
+
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { supabase } from "@/lib/supabase";
+
+export default function StaffGate({ children }: { children: ReactNode }) {
+  const [account, setAccount] = useState<string | null | undefined>();
+  const [verifiedId, setVerifiedId] = useState<string | null>(null);
+  const [signup, setSignup] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let version = 0;
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const current = ++version;
+      setAccount(session?.user.id ?? null);
+      if (!session) {
+        setVerifiedId(null);
+        return;
+      }
+      // Run the RPC outside the auth callback's session lock.
+      setTimeout(async () => {
+        if (current !== version) return;
+        const result = await supabase.rpc("is_wekala_staff");
+        if (current !== version) return;
+        setVerifiedId(result.data === true ? session.user.id : null);
+        setMessage(result.error ? "Could not verify staff access. Reload to retry."
+          : result.data ? "" : "This account is not authorized for staff access.");
+      }, 0);
+    });
+    return () => { version++; data.subscription.unsubscribe(); };
+  }, []);
+
+  async function authenticate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    const credentials = {
+      email: String(form.get("email")).trim(),
+      password: String(form.get("password")),
+    };
+    setBusy(true);
+    setMessage("");
+    try {
+      const { data, error } = signup
+        ? await supabase.auth.signUp(credentials)
+        : await supabase.auth.signInWithPassword(credentials);
+      if (error) setMessage(error.message);
+      else if (!data.session) {
+        setSignup(false);
+        setMessage("Confirm your email, then return here to sign in.");
+      }
+    } catch {
+      setMessage("Connection failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (account === undefined) return <p role="status" className="p-8">Checking staff access…</p>;
+  if (account) return <>
+    <div className="flex items-center justify-between bg-teal-950 px-5 py-3 text-white">
+      <span>Wekala staff</span>
+      <button className="underline" onClick={async () => {
+        setMessage("");
+        const { error } = await supabase.auth.signOut({ scope: "local" });
+        if (error) setMessage(error.message);
+      }}>Sign out</button>
+    </div>
+    {verifiedId === account ? children : <p className="p-8" role="status">{message || "Checking staff access…"}</p>}
+  </>;
+
+  return (
+    <main className="grid min-h-[75vh] place-items-center bg-stone-100 p-4">
+      <form onSubmit={authenticate} className="w-full max-w-sm space-y-5 rounded-2xl bg-white p-7 text-stone-900 shadow-sm">
+        <p className="text-sm font-bold tracking-widest text-teal-800">WEKALA / STAFF</p>
+        <h1 className="text-3xl font-bold">{signup ? "Create account" : "Staff sign in"}</h1>
+        <p className="text-sm">Use your approved staff email address.</p>
+        <label className="block">Email
+          <input required type="email" autoComplete="email" name="email" className="mt-1 block w-full rounded-lg border p-3" />
+        </label>
+        <label className="block">Password
+          <input required type="password" name="password" minLength={signup ? 8 : undefined}
+            autoComplete={signup ? "new-password" : "current-password"} className="mt-1 block w-full rounded-lg border p-3" />
+        </label>
+        {message && <p role="status">{message}</p>}
+        <button disabled={busy} className="w-full rounded-lg bg-teal-900 p-3 font-bold text-white">
+          {busy ? "Please wait…" : signup ? "Create account" : "Sign in"}
+        </button>
+        <button type="button" disabled={busy} className="text-teal-800 underline"
+          onClick={() => { setSignup(!signup); setMessage(""); }}>
+          {signup ? "Back to sign in" : "First time? Create account"}
+        </button>
+      </form>
+    </main>
+  );
+}

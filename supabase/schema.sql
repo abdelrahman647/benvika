@@ -1,8 +1,14 @@
--- WekalaOS Database Schema
--- Run this in the Supabase SQL Editor
+-- ============================================================================
+-- ⚠️ OUTDATED SCHEMA WARNING ⚠️
+-- This schema.sql is outdated and kept for reference only.
+-- Do NOT execute this file directly against production databases, as newer
+-- migrations, private schemas (wekala_private), and security policies exist.
+-- Use the latest migration files or verify against Supabase using verify.sql.
+-- ============================================================================
 
 -- Enable UUID extension
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
 
 -- Sellers table
 CREATE TABLE sellers (
