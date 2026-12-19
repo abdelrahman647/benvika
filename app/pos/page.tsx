@@ -2,9 +2,10 @@
 
 import StaffGate from "@/app/intake/StaffGate";
 import Image from "next/image";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
-import type { Item } from "@/lib/types";
+import { payments } from "@/app/dashboard/report";
+import type { Item, PaymentMethod } from "@/lib/types";
 
 type Product = Pick<Item, "sku" | "name" | "color" | "size" | "price" | "image_url" | "status"> & {
   sellers: { name: string } | null;
@@ -25,6 +26,22 @@ function POS() {
   const [totalCents, setTotalCents] = useState(0);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const [ledger, setLedger] = useState<boolean | null>(null);
+  const [payment, setPayment] = useState<PaymentMethod>("cash");
+
+  useEffect(() => {
+    let active = true;
+    async function checkLedger() {
+      const { error } = await supabase.from("sales").select("id", { head: true }).limit(1);
+      if (!active) return;
+      setLedger(!error);
+      const saved = sessionStorage.getItem("wekala.payment");
+      if (!error && saved && Object.hasOwn(payments, saved)) setPayment(saved as PaymentMethod);
+    }
+    void checkLedger();
+    return () => { active = false; };
+  }, []);
 
   function reset() {
     setSku("");
@@ -57,7 +74,10 @@ function POS() {
         scanner.current?.select();
         return;
       }
-      const { data, error } = await supabase.rpc("sell_item", { p_sku: item.sku });
+      if (ledger === null) return;
+      // The pre-ledger function accepts only p_sku. Never retry an uncertain sale.
+      const args = ledger ? { p_sku: item.sku, p_payment_method: payment } : { p_sku: item.sku };
+      const { data, error } = await supabase.rpc("sell_item", args);
       if (error) throw new Error(error.message);
       if (data === true) {
         setSales(previous => [item, ...previous].slice(0, 10));
@@ -98,7 +118,23 @@ function POS() {
             <p>Size {item.size} · {item.color}</p>
             <p className="text-4xl font-bold">{money.format(item.price)}</p>
           </article>}
-          <button disabled={busy || !sku.trim()} className="w-full rounded-2xl bg-teal-900 p-5 text-3xl font-bold text-white disabled:opacity-50">
+          {item && (ledger ? (
+            <fieldset disabled={busy}>
+              <legend className="mb-2 text-lg font-semibold">Payment method</legend>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {Object.entries(payments).map(([method, label]) => (
+                  <button key={method} type="button" aria-pressed={payment === method}
+                    className="rounded-xl border bg-white py-3 font-bold aria-pressed:border-teal-900 aria-pressed:bg-teal-900 aria-pressed:text-white"
+                    onClick={() => {
+                      setPayment(method as PaymentMethod);
+                      sessionStorage.setItem("wekala.payment", method);
+                      scanner.current?.focus();
+                    }}>{label}</button>
+                ))}
+              </div>
+            </fieldset>
+          ) : <p role="note">{ledger === null ? "Checking payment options…" : "Cash only · Sales ledger unavailable. Check the dashboard before relying on reports."}</p>)}
+          <button disabled={busy || !sku.trim() || (!!item && ledger === null)} className="w-full rounded-2xl bg-teal-900 p-5 text-3xl font-bold text-white disabled:opacity-50">
             {busy ? "Working…" : item ? "Sell" : "Find item"}
           </button>
           <p className="text-lg">{item ? "Enter to confirm sale · Esc to cancel" : "Press Enter to look up an item"}</p>

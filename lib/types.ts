@@ -12,3 +12,18 @@ export type Item = {
 };
 
 export type Seller = { id: string; name: string; slug: string };
+
+export type PaymentMethod = "cash" | "card" | "instapay" | "other";
+
+export type Sale = {
+  id: string;
+  item_id: string;
+  sku: string;
+  seller_id: string;
+  item_name: string;
+  sale_price: number;
+  sold_by: string;
+  sold_by_email: string | null;
+  payment_method: PaymentMethod;
+  sold_at: string;
+};

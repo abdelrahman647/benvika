@@ -129,8 +129,8 @@ export default function StatusPage() {
           </li>;
         })}
       </ul>
-      <nav className="flex gap-6 font-semibold text-teal-800 underline">
-        <Link href="/intake">Staff sign-in / Intake</Link><Link href="/pos">Checkout</Link>
+      <nav className="flex flex-wrap gap-6 font-semibold text-teal-800 underline">
+        <Link href="/intake">Staff sign-in / Intake</Link><Link href="/pos">Checkout</Link><Link href="/dashboard">Dashboard</Link>
       </nav>
     </section>
   );

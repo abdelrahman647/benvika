@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 
@@ -60,8 +61,13 @@ export default function StaffGate({ children }: { children: ReactNode }) {
 
   if (account === undefined) return <p role="status" className="p-8">Checking staff access…</p>;
   if (account) return <>
-    <div className="flex items-center justify-between bg-teal-950 px-5 py-3 text-white">
-      <span>Wekala staff</span>
+    <div className="flex flex-wrap items-center justify-between gap-3 bg-teal-950 px-4 py-3 text-sm text-white">
+      <nav aria-label="Staff" className="flex flex-wrap gap-4">
+        <Link href="/intake">Intake</Link>
+        <Link href="/pos">Checkout</Link>
+        <Link href="/dashboard">Dashboard</Link>
+        <Link href="/status">Status</Link>
+      </nav>
       <button className="underline" onClick={async () => {
         setMessage("");
         const { error } = await supabase.auth.signOut({ scope: "local" });
