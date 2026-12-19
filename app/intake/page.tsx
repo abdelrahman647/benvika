@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import StaffGate from "@/app/intake/StaffGate";
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -76,6 +77,7 @@ function Intake() {
       <p className="font-bold text-lime-300">✓ Item added</p>
       <h1 className="font-mono text-[min(14vw,7rem)] font-bold">{saved.sku}</h1>
       <p className="break-all text-xl">{saved.name}</p>
+      <Link className="rounded-xl border border-teal-600 p-3 font-bold" href={`/labels?sku=${encodeURIComponent(saved.sku)}`}>Print label</Link>
       <button autoFocus className="rounded-xl bg-lime-300 p-4 font-bold text-teal-950" onClick={() => setSaved(undefined)}>Add another item</button>
     </main>
   );

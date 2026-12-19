@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
 import StaffGate from "@/app/intake/StaffGate";
@@ -126,6 +127,7 @@ function Inventory() {
             <p className="text-sm text-stone-600">{row.sellers?.name} · {row.size} · {row.color}</p>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <strong>EGP {Number(row.price).toFixed(2)}</strong>
+              <Link className={button} aria-label={`Label ${row.sku}`} href={`/labels?sku=${encodeURIComponent(row.sku)}`}>Label</Link>
               {row.inventory_version !== undefined && <button className={button} aria-label={`Edit ${row.sku}`}
                 onClick={() => { setNotice(""); setEditing(row); }}>Edit</button>}
             </div>

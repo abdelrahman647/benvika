@@ -65,6 +65,7 @@ export default function StaffGate({ children }: { children: ReactNode }) {
       <nav aria-label="Staff" className="flex flex-wrap gap-4">
         <Link href="/intake">Intake</Link>
         <Link href="/inventory">Inventory</Link>
+        <Link href="/labels">Labels</Link>
         <Link href="/pos">Checkout</Link>
         <Link href="/dashboard">Dashboard</Link>
         <Link href="/status">Status</Link>
