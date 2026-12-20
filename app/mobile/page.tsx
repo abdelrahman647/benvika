@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Install from "./Install";
+import AutoUpdate from "./AutoUpdate";
 import StaffGate from "@/app/intake/StaffGate";
 import { cairoDay, money, totals, type Day } from "@/app/dashboard/report";
 import { supabase } from "@/lib/supabase";
@@ -37,6 +38,7 @@ function Home() {
   }, [refresh, today]);
 
   return <div className="mx-auto max-w-xl space-y-5 px-4 py-5 text-teal-950">
+    <AutoUpdate />
     <div className="flex items-center justify-between">
       <h1 className="text-3xl font-bold tracking-tight">Today</h1>
       <button onClick={() => setRefresh(n => n+1)} aria-label="Refresh totals" className="flex items-center gap-3 text-sm">

@@ -1,5 +1,6 @@
 // Build only the staff client. No Next.js server, paid APIs or private env files go to the host.
 import "./runtime.mjs";
+import { randomUUID } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -12,6 +13,8 @@ if (!url?.startsWith("https://") || !key?.startsWith("sb_publishable_")) {
   throw new Error("Static export requires the Supabase HTTPS URL and a publishable key.");
 }
 
+const version = randomUUID().replaceAll("-", "");
+process.env.NEXT_PUBLIC_MOBILE_RELEASE = version;
 mkdirSync(".staff-export", { recursive: true });
 const dir = mkdtempSync(".staff-export/build-");
 for (const file of ["app/globals.css","app/mobile","app/intake","app/inventory","app/labels","app/pos",
@@ -27,7 +30,9 @@ export default function StaffLayout({children}: {children: React.ReactNode}) {
 }`);
 write("app/page.tsx", 'import Mobile from "./mobile/page"; export default function Start() { return <Mobile />; }');
 execFileSync(process.execPath, [resolve("node_modules/next/dist/bin/next"), "build"], { cwd: dir, stdio: "inherit" });
+write("out/mobile/release.json", JSON.stringify({app:"wekala-staff",version}));
 write("out/_headers", `/*
+  Cache-Control: no-cache, must-revalidate
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(self), microphone=()
@@ -36,7 +41,11 @@ write("out/_headers", `/*
   Content-Type: application/wasm
 /cutout/*.mjs
   Content-Type: text/javascript
+/download/WekalaOS.apk
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="WekalaOS.apk"
 /mobile/app.webmanifest
   Content-Type: application/manifest+json
 `);
 console.log("Upload the contents of", resolve(dir, "out"));
+export const out = resolve(dir, "out");

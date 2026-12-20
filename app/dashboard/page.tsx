@@ -45,6 +45,10 @@ function Dashboard() {
 
   function download() {
     if (!current) return;
+    if (navigator.userAgent.includes("WekalaAndroid/")) {
+      window.prompt("wekala-csv", csv(current.rows));
+      return;
+    }
     const url = URL.createObjectURL(new Blob([csv(current.rows)], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;

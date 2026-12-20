@@ -90,7 +90,8 @@ function LabelsContent({ initial }: { initial: string }) {
         setNotice("Item updated. Review the new label before printing again.");
         return;
       }
-      window.print();
+      if (navigator.userAgent.includes("WekalaAndroid/")) window.prompt("wekala-print");
+      else window.print();
     } catch (e) {
       if (signal.aborted) return;
       setItem(null);

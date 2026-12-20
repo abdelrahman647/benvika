@@ -6,7 +6,9 @@ type InstallEvent = Event & { prompt: () => Promise<unknown> };
 
 export default function Install() {
   const [install, setInstall] = useState<InstallEvent>();
+  const [native, setNative] = useState(false);
   useEffect(() => {
+    if (navigator.userAgent.includes("WekalaAndroid/")) { setNative(true); return; }
     function ready(event: Event) {
       event.preventDefault();
       setInstall(event as InstallEvent);
@@ -19,6 +21,7 @@ export default function Install() {
       window.removeEventListener("appinstalled", done);
     };
   }, []);
+  if (native) return null;
   return <div className="mx-auto max-w-xl px-4 pt-3 text-sm text-teal-900 [@media(display-mode:standalone)]:hidden print:hidden">
     {install ? <button className="w-full rounded-xl bg-lime-300 p-3 font-bold" onClick={async () => {
       setInstall(undefined);
