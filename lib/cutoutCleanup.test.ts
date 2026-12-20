@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanCutout, looksLikeSkin } from "./cutoutCleanup";
+import { cleanCutout, clearStandTip, looksLikeSkin } from "./cutoutCleanup";
 
 type Point = [number, number];
 
@@ -174,4 +174,19 @@ describe("cleanCutout", () => {
     expect(result.alpha[103 * scene.width + 30]).toBe(0);
     expect(result.alpha[130 * scene.width + 100]).toBe(255);
   });
+});
+
+it("clears a narrow stand above an open leg gap and keeps wider fabric", () => {
+  for (const width of [6, 12]) {
+    const mask = new Uint8ClampedArray(100 * 200);
+    for (let i = 0; i < 20000; i += 100) {
+      mask.fill(255, i + 12, i + 40);
+      mask.fill(255, i + 60, i + 87);
+      if (i < 14000) mask.fill(255, i + 50 - width/2, i + 50 + width/2);
+    }
+    clearStandTip(mask, 100, 200);
+    expect(mask[12050]).toBe(width === 6 ? 0 : 255);
+    expect(mask[12039]).toBe(255);
+    expect(mask[12060]).toBe(255);
+  }
 });

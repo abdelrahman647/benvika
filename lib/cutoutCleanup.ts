@@ -659,3 +659,43 @@ export function cleanCutout(
     stats.backdropRemoved + stats.prunedRemoved + stats.skinRemoved + stats.standRemoved + stats.haloCleared;
   return { alpha: out, stats };
 }
+
+// A stand can remain connected to the crotch after the dotted pixels
+// disappear. Require two sustained legs, an open gap below the rod and
+// a narrow, nearly vertical third run above it. Work per isolated piece.
+export function clearStandTip(alpha: Uint8ClampedArray, w: number, h: number) {
+  if (h < 1.4 * w || w < 80) return;
+  const rows: [number, number, number][] = [];
+  let open = 0;
+  let missing = 0;
+  for (let y = h - 1; y >= h * 0.44; y--) {
+    const start = y * w;
+    const runs: [number, number][] = [];
+    for (let x = 0; x < w;) {
+      if (alpha[start + x] < 48) { x++; continue; }
+      const left = x++;
+      while (x < w && alpha[start + x] >= 48) x++;
+      if (x - left >= 2) runs.push([left, x]);
+    }
+    const legs = runs.filter(([l, r]) => r - l >= w * 0.14);
+    if (legs.length !== 2 || legs[0][1] > w * .55 || legs[1][0] < w * .45) {
+      if (rows.length) break;
+      open = 0;
+      continue;
+    }
+    const gap = runs.filter(([l,r]) => l > legs[0][1] && r < legs[1][0]);
+    if (!gap.length) {
+      if (!rows.length) open++;
+      else if (++missing > h * .012) break;
+      continue;
+    }
+    if (open < h * .05 || gap.length !== 1) break;
+    const [l, r] = gap[0];
+    if (r - l > w * .085 || Math.abs((l+r)/2 - w/2) > w * .10) break;
+    if (rows.length && Math.abs(l+r - rows[0][1] - rows[0][2]) > w * .065) break;
+    rows.push([start, l, r]);
+    missing = 0;
+  }
+  if (rows.length < h * .025) return;
+  for (const [start, l, r] of rows) alpha.fill(0, start + l, start + r);
+}

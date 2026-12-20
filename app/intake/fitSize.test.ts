@@ -13,11 +13,11 @@ describe("fitSuggestion", () => {
 
   it("fills a unique chart size from the item's own measurements", () => {
     // M: 52 x 70 (within 2 cm width / 1 cm length)
-    expect(fitSuggestion({ width: 54, length: 71 })).toEqual({
+    expect(fitSuggestion({ width: 53, length: 71 })).toEqual({
       auto: "M",
       options: ["M"],
     });
-    // L: 56 x 74
+    // L: 56 x 72
     expect(fitSuggestion({ width: 57, length: 73 })).toEqual({
       auto: "L",
       options: ["L"],
@@ -38,6 +38,7 @@ describe("fitSuggestion", () => {
   });
 
   it("does not auto-fill a tie, but offers every matching size to tap", () => {
+    expect(fitSuggestion({ width: 54, length: 71 })).toEqual({ auto: null, options: ["M", "L"] });
     // 50 x 69 sits between S (48 x 68) and M (52 x 70).
     const result = fitSuggestion({ width: 50, length: 69 });
     expect(result.auto).toBeNull();

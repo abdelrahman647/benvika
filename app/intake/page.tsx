@@ -8,7 +8,7 @@ import { swatch } from "@/lib/garmentColor";
 import Link from "next/link";
 import StaffGate from "@/app/intake/StaffGate";
 import { cameraJpeg, Preview } from "./Photo";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { cutoutAlternative, localCutout } from "./localCutout";
 import {
   decideAutoSize,
@@ -24,7 +24,7 @@ import type { Seller } from "@/lib/types";
 const field = "mt-1 block w-full rounded-xl border border-stone-300 bg-white px-3 py-3 text-base font-normal focus:outline-teal-700";
 const button = "w-full rounded-xl bg-teal-900 p-4 font-bold text-white disabled:opacity-50";
 
-type PieceEdits = { color: string; size: string; manualSize: boolean };
+type PieceEdits = { color: string; size: string; manualSize: boolean; measured?: boolean };
 type AutoScanEntry =
   | { status: "scanning" }
   | { status: "done"; result: IntakeSizeResult }
@@ -42,6 +42,7 @@ function Intake() {
   const [photo, setPhoto] = useState<File>();
   const [colorText, setColorText] = useState("");
   const [scanning, setScanning] = useState(false);
+  const [pieceKey, setPieceKey] = useState(0);
   const [tag, setTag] = useState("");
   const [detected, setDetected] = useState(new Map<File,string>());
   const [autoScans, setAutoScans] = useState<Map<File, AutoScanEntry>>(() => new Map());
@@ -61,6 +62,7 @@ function Intake() {
       color: previous?.color ?? colorRef.current,
       size: previous?.size ?? sizeRef.current,
       manualSize: previous?.manualSize ?? false,
+      measured: previous?.measured,
       ...patch,
     });
   }
@@ -74,6 +76,7 @@ function Intake() {
   }
 
   function selectPiece(file?: File, suggestions = detected) {
+    if (photoRef.current !== file) setPieceKey(key => key + 1);
     setScanning(false);
     const previous = file ? edits.current.get(file) : undefined;
     const color = previous?.color ?? (file ? suggestions.get(file) : undefined) ?? "";
@@ -96,7 +99,7 @@ function Intake() {
     const next = normalizeTag(value);
     setTag(next);
     sizeRef.current = next;
-    rememberEdits(photoRef.current, { size: next, manualSize: true });
+    rememberEdits(photoRef.current, { size: next, manualSize: true, measured: false });
   }
 
   function applyAutoSize(file: File, size: string) {
@@ -111,15 +114,20 @@ function Intake() {
     });
   }
 
-  // A size derived from the "Check fit" measurements: fills the field only
-  // when the piece has no size chosen yet. Tapping a measurement size counts
-  // as the seller's own choice, so later auto reads never change it.
-  function applyFitSuggestion(size: string) {
-    const manual = photoRef.current ? edits.current.get(photoRef.current)?.manualSize === true : false;
-    if (!shouldAutoFillFit({ auto: size, options: [] }, { size: sizeRef.current, manual })) return;
-    if (!photoRef.current) return;
-    applyAutoSize(photoRef.current, size);
-  }
+  const applyFitSuggestion = useCallback((size: string | null) => {
+    const file = photoRef.current;
+    if (!file) return;
+    const previous = edits.current.get(file);
+    if (previous?.manualSize) return;
+    if (!previous?.measured && !shouldAutoFillFit({ auto: size, options: [] },
+      { size: sizeRef.current, manual: false })) return;
+    const next = size ?? "";
+    sizeRef.current = next;
+    setTag(next);
+    edits.current.set(file, {
+      color: previous?.color ?? colorRef.current, manualSize: false, size: next, measured: !!next,
+    });
+  }, []);
 
   function switchCutoutVariant() {
     const current = photoRef.current;
@@ -196,7 +204,7 @@ function Intake() {
       .then((result) => {
         if (request.signal.aborted || photoRef.current !== photo) return;
         const decision = decideAutoSize(token, activeScan.current, result, {
-          size: sizeRef.current,
+          size: edits.current.get(photo)?.measured ? "" : sizeRef.current,
           manual: edits.current.get(photo)?.manualSize === true,
         });
         if (!decision.commit) return;
@@ -255,6 +263,7 @@ function Intake() {
       setError("Could not open that photo. Try a JPEG or PNG under 24 MB.");
       return;
     }
+    updateAutoScans(map => map.clear());
     setOriginal(jpeg);
     selectPiece(jpeg);
     // Start the free on-device cutout as soon as the photo is ready.
@@ -352,7 +361,7 @@ function Intake() {
             )}
             <p className="text-xs font-normal text-stone-600">
               Background removal is free on this device. The first use downloads about 16 MB.
-              Leftover hangers, hands and shadows are cleaned automatically; switch to the gentler cut if a detail is missed.
+              Check the edges after automatic cleanup. Try the gentler cut if details are missing.
               Space items apart on a contrasting background for the cleanest cut.
             </p>
             {photo && !processing && <div className="grid gap-2">
@@ -413,7 +422,7 @@ function Intake() {
           <div role="group" aria-label="Quick size choices" className="grid grid-cols-4 gap-2">
             {sizes.map(size => (
               <button key={size} type="button" aria-pressed={tag === size} onClick={() => chooseSize(size)}
-                className={`rounded-lg border px-2 py-2 text-sm font-bold ${tag === size ? "border-teal-900 bg-teal-900 text-white" : "border-stone-300 bg-white text-stone-900"}`}>
+                className={`rounded-lg border px-2 min-h-12 text-sm font-bold ${tag === size ? "border-teal-900 bg-teal-900 text-white" : "border-stone-300 bg-white text-stone-900"}`}>
                 {size}
               </button>
             ))}
@@ -446,7 +455,7 @@ function Intake() {
                         </button>
                       ))}
                     </div>
-                  </> : <p>{scanResult.outOfChart ? "The size on the photo tag is outside the XXS–XXL chart. Choose the size below or use “Read size from tag”." : "No size found in the photo. Choose the size below or use “Read size from tag”."}</p>}
+                  </> : <p>{scanResult.outOfChart ? "The size on the photo tag is outside the XXS–XXL chart. Choose the size below or use “Read size from tag”." : "No readable label. Pick a size, scan the tag up close or enter measurements."}</p>}
                 </div>
               )}
             </div>
@@ -463,7 +472,7 @@ function Intake() {
               }} />
             </div>}
           </div>}
-          <FitCheck tag={tag} onAutoFit={applyFitSuggestion} onChooseFit={(size) => chooseSize(size)} />
+          <FitCheck key={pieceKey} tag={tag} onAutoFit={applyFitSuggestion} onChooseFit={(size) => chooseSize(size)} />
           <label className="block">Price (EGP)<input required type="number" name="price" inputMode="decimal" min="0.01" step="0.01" className={field} /></label>
         </fieldset>
         {processing && <p role="status">{processing}</p>}

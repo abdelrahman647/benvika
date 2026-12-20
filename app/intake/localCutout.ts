@@ -1,7 +1,7 @@
 import { refineMask } from "@/lib/refineMask";
 import { colorHistogram } from "@/lib/garmentColor";
 import { findRegions } from "@/lib/regions";
-import { cleanCutout } from "@/lib/cutoutCleanup";
+import { cleanCutout, clearStandTip } from "@/lib/cutoutCleanup";
 
 function canvas(width: number, height: number) {
   const element = document.createElement("canvas");
@@ -69,7 +69,6 @@ export async function localCutout(photo: File, signal: AbortSignal) {
     const baseMatte = new Uint8ClampedArray(w*h);
     const cleanMatte = new Uint8ClampedArray(w*h);
     let baseArea = 0;
-    let cleanArea = 0;
 
     const histogram = colorHistogram();
     const stride = Math.max(1, Math.floor(Math.sqrt(w*h / 12000)));
@@ -83,7 +82,6 @@ export async function localCutout(photo: File, signal: AbortSignal) {
         baseMatte[y*w+x] = baseAlpha;
         cleanMatte[y*w+x] = cleanAlpha;
         if (baseAlpha >= 48) baseArea++;
-        if (cleanAlpha >= 48) cleanArea++;
       }
     }
 
@@ -107,10 +105,11 @@ export async function localCutout(photo: File, signal: AbortSignal) {
       return file;
     };
 
+    clearStandTip(cleanMatte, w, h);
+    const cleanArea = cleanMatte.reduce((n, a) => n + Number(a >= 48), 0);
     const removed = baseArea - cleanArea;
     const removedShare = baseArea > 0 ? removed / baseArea : 0;
     const useStrong =
-      cleaned.stats.removed > 0 &&
       removed >= MIN_CLEANUP_PIXELS &&
       cleanArea > 0 &&
       removedShare <= MAX_AUTO_CLEANUP_SHARE;
