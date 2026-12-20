@@ -29,9 +29,21 @@ for(let i=0;i<20;i++) {
     if(response.ok && (await response.json()).version===release.version) {
       const apk=await fetch(site+"/download/WekalaOS.apk",{redirect:"error",signal:AbortSignal.timeout(30000)});
       if(apk.ok && hash(new Uint8Array(await apk.arrayBuffer()))===expected) {
-        writeFileSync("Activate-WekalaOS.sql",readFileSync("activate.sql","utf8").replace("REPLACE-WITH-YOUR-PROJECT",project));
+        writeFileSync("Activate-WekalaOS.sql",`-- Run once in the WekalaOS Supabase SQL editor after verifying that the
+-- permanent Pages project below is yours. Never use a branch preview URL.
+begin;
+create or replace function public.mobile_release_origin()
+returns text language sql stable security invoker set search_path = ''
+as $$ select '${site}'::text $$;
+revoke all on function public.mobile_release_origin() from public;
+grant execute on function public.mobile_release_origin() to anon, authenticated;
+notify pgrst, 'reload schema';
+commit;
+select public.mobile_release_origin() as mobile_site;
+`);
         console.log("Verified "+site+"/mobile/ and "+site+"/download/WekalaOS.apk");
         console.log("Run Activate-WekalaOS.sql once in your Supabase SQL Editor. Keep pages-project.txt.");
+        if (process.platform === "win32") try { execFileSync("notepad.exe", ["Activate-WekalaOS.sql"]); } catch { console.log("Open Activate-WekalaOS.sql manually."); }
         process.exit(0);
       }
     }
