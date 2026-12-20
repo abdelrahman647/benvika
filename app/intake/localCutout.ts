@@ -1,6 +1,7 @@
 import { refineMask } from "@/lib/refineMask";
 import { colorHistogram } from "@/lib/garmentColor";
 import { findRegions } from "@/lib/regions";
+import { cleanCutout } from "@/lib/cutoutCleanup";
 
 function canvas(width: number, height: number) {
   const element = document.createElement("canvas");
@@ -27,6 +28,16 @@ async function predict(pixels: Uint8ClampedArray, signal: AbortSignal) {
   }
 }
 
+// Ignore tiny leftover changes and refuse aggressive cleanup that removes a
+// noticeable part of a piece; staff can always retry the gentle cut in one tap.
+const MIN_CLEANUP_PIXELS = 16;
+const MAX_AUTO_CLEANUP_SHARE = 0.15;
+
+export interface CutoutPiece {
+  file: File;
+  color: string;
+}
+
 export async function localCutout(photo: File, signal: AbortSignal) {
   const image = await createImageBitmap(photo);
   const { width, height } = image;
@@ -46,35 +57,77 @@ export async function localCutout(photo: File, signal: AbortSignal) {
   full.drawImage(input.canvas, 0, 0, width, height);
   refineMask(pixels.data, full.getImageData(0,0,width,height).data, width, height);
   full.canvas.width = 0;
+  const cleaned = cleanCutout(pixels.data, width, height);
   const { regions, ids } = findRegions(pixels.data, width, height);
   if (!regions.length || regions.length > 8) {
     throw new Error("Could not isolate the items. Try one to eight separated pieces on a contrasting background.");
   }
-  const pieces: {file: File; color: string}[] = [];
+  const pieces: CutoutPiece[] = [];
   for (const region of regions) {
     if (signal.aborted) throw new Error("Processing cancelled.");
     const w = region.right - region.left + 1, h = region.bottom - region.top + 1;
-    const matte = new Uint8ClampedArray(w*h);
-    const out = canvas(w, h);
+    const baseMatte = new Uint8ClampedArray(w*h);
+    const cleanMatte = new Uint8ClampedArray(w*h);
+    let baseArea = 0;
+    let cleanArea = 0;
 
     const histogram = colorHistogram();
     const stride = Math.max(1, Math.floor(Math.sqrt(w*h / 12000)));
-    const crop = out.createImageData(w, h);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const src = (region.top+y)*width + region.left+x;
         if (ids[src] !== region.id) continue;
         if (!(x % stride) && !(y % stride)) histogram.sample(pixels.data, src*4);
-        const dest = (y*w+x)*4;
-        matte[y*w+x] = pixels.data[src*4+3];
-        for (let c=0; c<4; c++) crop.data[dest+c] = pixels.data[src*4+c];
+        const baseAlpha = pixels.data[src*4+3];
+        const cleanAlpha = cleaned.alpha[src];
+        baseMatte[y*w+x] = baseAlpha;
+        cleanMatte[y*w+x] = cleanAlpha;
+        if (baseAlpha >= 48) baseArea++;
+        if (cleanAlpha >= 48) cleanArea++;
       }
     }
-    out.putImageData(crop, 0, 0);
-    const file = await flatten(out.canvas, 0, 0, w, h);
-    originals.set(file, {photo, left:region.left, top:region.top, w, h, matte});
-    pieces.push({file, color:histogram.result()});
-    out.canvas.width = 0;
+
+    const renderPiece = async (matte: Uint8ClampedArray) => {
+      const out = canvas(w, h);
+      const crop = out.createImageData(w, h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const src = (region.top+y)*width + region.left+x;
+          if (ids[src] !== region.id) continue;
+          const dest = (y*w+x)*4;
+          for (let c = 0; c < 3; c++) crop.data[dest+c] = pixels.data[src*4+c];
+          crop.data[dest+3] = matte[y*w+x];
+        }
+      }
+      out.putImageData(crop, 0, 0);
+      const file = await flatten(out.canvas, 0, 0, w, h);
+      out.canvas.width = 0;
+      const layer: Layer = { photo, left: region.left, top: region.top, w, h, matte };
+      originals.set(file, layer);
+      return file;
+    };
+
+    const removed = baseArea - cleanArea;
+    const removedShare = baseArea > 0 ? removed / baseArea : 0;
+    const useStrong =
+      cleaned.stats.removed > 0 &&
+      removed >= MIN_CLEANUP_PIXELS &&
+      cleanArea > 0 &&
+      removedShare <= MAX_AUTO_CLEANUP_SHARE;
+
+    const color = histogram.result();
+    if (useStrong) {
+      const strongFile = await renderPiece(cleanMatte);
+      const gentleFile = await renderPiece(baseMatte);
+      const pair: CutoutPair = { strong: strongFile, gentle: gentleFile };
+      variants.set(strongFile, pair);
+      variants.set(gentleFile, pair);
+      pieces.push({ file: strongFile, color });
+    } else {
+      const file = await renderPiece(baseMatte);
+      pieces.push({ file, color });
+    }
+    if (signal.aborted) throw new Error("Processing cancelled.");
   }
   return pieces;
 }
@@ -83,6 +136,23 @@ export async function localCutout(photo: File, signal: AbortSignal) {
 // pieces release their source and matte when the intake screen moves on.
 type Layer = { photo: File; left:number; top:number; w:number; h:number; matte:Uint8ClampedArray };
 const originals = new WeakMap<File, Layer>();
+type CutoutPair = { strong: File; gentle: File };
+const variants = new WeakMap<File, CutoutPair>();
+
+export interface CutoutAlternative {
+  file: File;
+  /** True when the alternative is the gentler, uncleaned cut. */
+  gentler: boolean;
+}
+
+/** The other cleanup variant for a piece, when automatic cleanup changed it. */
+export function cutoutAlternative(file: File): CutoutAlternative | undefined {
+  const pair = variants.get(file);
+  if (!pair) return undefined;
+  return file === pair.strong
+    ? { file: pair.gentle, gentler: true }
+    : { file: pair.strong, gentler: false };
+}
 
 async function flatten(source: HTMLCanvasElement, x:number, y:number, w:number, h:number) {
   const pad = Math.ceil(Math.max(w,h)*0.05);
@@ -118,7 +188,7 @@ export async function saveLayer(photo:File, target:HTMLCanvasElement) {
   const {width,height}=target;
   const data=target.getContext("2d")!.getImageData(0,0,width,height).data;
   let left=width, top=height, right=-1, bottom=-1;
-  for(let i=0;i<width*height;i++) {
+  for(let i=0;i<width*height;i++){
     if(data[4*i+3]<48) continue;
     const x=i%width, y=Math.floor(i/width);
     left=Math.min(x,left); right=Math.max(x,right);

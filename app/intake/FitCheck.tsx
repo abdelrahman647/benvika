@@ -1,9 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { closestSizes, findSize, normalizeTag, sizeChart } from "@/lib/sizeChart";
+import { fitSuggestion, type FitMeasurement } from "./fitSize";
 
-export default function FitCheck({ tag }: { tag: string }) {
+export default function FitCheck({ tag, onAutoFit, onChooseFit }: {
+  tag: string;
+  /** Called when the measurements yield a unique chart size; the form decides whether to fill it in. */
+  onAutoFit?: (size: string) => void;
+  /** Called when the seller taps a measurement-derived size. */
+  onChooseFit?: (size: string) => void;
+}) {
   const [values, setValues] = useState(["", "", "", ""]);
   const [width, length, actualWidth, actualLength] = values.map(Number);
   const valid = (n: number) => Number.isFinite(n) && n > 0 && n <= 200;
@@ -12,6 +19,19 @@ export default function FitCheck({ tag }: { tag: string }) {
   const row = findSize(normalizeTag(tag));
   const matches = closestSizes(width, length);
   const diff = (cm: number) => (cm > 0 ? "+" : "") + Number(cm.toFixed(1)) + " cm";
+
+  // Automatic size from the measurements: the item's own size first, the
+  // customer's preferred top as a fallback. A unique match is offered to the
+  // form, which keeps the seller's own choice when one exists.
+  const item: FitMeasurement | null = actual ? { width: actualWidth, length: actualLength } : null;
+  const preferred: FitMeasurement | null = ready ? { width, length } : null;
+  const suggestion = fitSuggestion(item, preferred);
+  const lastAuto = useRef<string>();
+  useEffect(() => {
+    if (!suggestion.auto || lastAuto.current === suggestion.auto) return;
+    lastAuto.current = suggestion.auto;
+    onAutoFit?.(suggestion.auto);
+  }, [suggestion.auto, onAutoFit]);
 
   return <details className="rounded-xl border border-stone-200 bg-white p-4 text-sm font-normal"
     onKeyDown={e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
@@ -39,6 +59,14 @@ export default function FitCheck({ tag }: { tag: string }) {
       {ready && actual && <p>Item vs preferred top · Width {diff(actualWidth-width)} · Length {diff(actualLength-length)}. {Math.abs(actualWidth-width) > 2 || Math.abs(actualLength-length) > 1 ? "Try on before buying." : "Similar measurements. Check comfort and stretch."}</p>}
       {!ready && <p>Enter both preferred measurements for a suggestion.</p>}
       {values.some(v => v && !valid(Number(v))) && <p>Use measurements above 0 and up to 200 cm.</p>}
+      {suggestion.options.length > 0 && <p className="flex flex-wrap items-center gap-2 pt-1">
+        <span className="font-bold text-xs uppercase tracking-wide">From measurements</span>
+        {suggestion.options.map(size => <button key={size} type="button" aria-pressed={row?.size === size}
+          onClick={() => onChooseFit?.(size)}
+          className={`rounded-full border px-3 py-1 text-xs font-bold ${row?.size === size ? "border-teal-900 bg-teal-900 text-white" : "border-teal-800 bg-white text-teal-900"}`}>
+          {size}
+        </button>)}
+      </p>}
     </div>
     <table className="my-3 w-full text-right text-sm">
       <thead><tr><th className="text-left">Size</th><th>Width (cm)</th><th>Length (cm)</th></tr></thead>
