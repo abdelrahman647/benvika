@@ -1,5 +1,6 @@
 "use client";
-
+import SizeScanner from "@/app/size-scanner/SizeScanner";
+import TouchUp from "./TouchUp";
 import Link from "next/link";
 import StaffGate from "@/app/intake/StaffGate";
 import { cameraJpeg, Preview } from "./Photo";
@@ -17,6 +18,7 @@ export default function Page() {
 }
 
 function Intake() {
+  const [scanning, setScanning] = useState(false)
   const [sellers, setSellers] = useState<Seller[] | null>(null);
   const [sellerId, setSellerId] = useState("");
   const [original, setOriginal] = useState<File>();
@@ -58,7 +60,7 @@ function Intake() {
     const request = new AbortController();
     controller.current = request;
     const timer = setTimeout(() => request.abort(), 90000);
-    setProcessing("Removing background and counting pieces…");
+    setProcessing("Removing background and counting piecesâ€¦");
     setError("");
     try {
       const results = await localCutout(source, request.signal);
@@ -77,7 +79,7 @@ function Intake() {
 
   async function choose(file?: File) {
     if (!file || processing || busy) return;
-    setProcessing("Preparing photo…");
+    setProcessing("Preparing photoâ€¦");
     setError("");
     setPieces([]);
     let jpeg: File;
@@ -96,7 +98,7 @@ function Intake() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || processing) return;
+    if (scanning || editing || pending.current || processing) return;
     const form = new FormData(event.currentTarget);
     const seller = sellers?.find((s) => s.id === sellerId);
 
@@ -127,7 +129,7 @@ function Intake() {
 
   if (saved) return (
     <main className="grid min-h-dvh place-content-center gap-6 bg-teal-950 px-4 text-center text-white">
-      <p className="font-bold text-lime-300">✓ Item added</p>
+      <p className="font-bold text-lime-300">âœ“ Item added</p>
       <h1 className="font-mono text-[min(14vw,7rem)] font-bold">{saved.sku}</h1>
       <p className="break-all text-xl">{saved.name}</p>
       <Link className="rounded-xl border border-teal-600 p-3 font-bold" href={`/labels?sku=${encodeURIComponent(saved.sku)}`}>Print label</Link>
@@ -194,20 +196,32 @@ function Intake() {
                 <button type="button" className="underline" onClick={() => { setPhoto(original); setPieces([]); }}>Use original instead</button>
               </div>
             </>}
+            {photo && <div className="space-y-2">
+              <button type="button" className="w-full rounded-xl border border-teal-800 bg-white py-3 text-teal-900"
+                aria-expanded={scanning} onClick={() => setScanning(!scanning)}>
+                {scanning ? "Cancel tag scan" : "Read size from tag"}
+              </button>
+              {scanning && <div onKeyDown={e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
+                <SizeScanner onConfirm={size => {
+                  setTag(normalizeTag(size));
+                  setScanning(false);
+              }} />
+              </div>}
+            </div>}
           </div>
           <label className="block">Item name<input required name="name" className={field} /></label>
           <div className="grid grid-cols-2 gap-3">
             <label>Color<input required name="color" className={field} /></label>
             <label>Size<select required name="size" className={field}>
               <option value="">Select size</option>
-              {["S","M","L","XL","XXL"].map(size => <option key={size}>{size}</option>)}
+              {sizes.map(size => <option key={size}>{size}</option>)}
             </select></label>
           </div>
           <label className="block">Price (EGP)<input required type="number" name="price" inputMode="decimal" min="0.01" step="0.01" className={field} /></label>
         </fieldset>
         {processing && <p role="status">{processing}</p>}
         {error && <p role="alert" className="text-red-700">{error}</p>}
-        <button disabled={busy || !!processing || !photo || !sellers?.length} className={button}>{busy ? "Saving…" : "Add item"}</button>
+        <button disabled={scanning || busy || !!processing || !photo || !sellers?.length} className={button}>{busy ? "Saving…" : "Add item"}</button>
       </form>
     </main>
   );
