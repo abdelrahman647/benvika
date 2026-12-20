@@ -1,3 +1,4 @@
+import { refineMask } from "@/lib/refineMask";
 import { colorHistogram } from "@/lib/garmentColor";
 import { findRegions } from "@/lib/regions";
 
@@ -37,15 +38,14 @@ export async function localCutout(photo: File, signal: AbortSignal) {
   const mask = await predict(input.getImageData(0, 0, 320, 320).data, signal);
   const alpha = input.createImageData(320, 320);
   for (let i = 0; i < mask.length; i++) {
-    // Smooth the uncertain boundary, preserving the original full-resolution pixels.
-    const t = Math.max(0, Math.min(1, (mask[i] - 0.25) / 0.5));
-    alpha.data[4*i+3] = 255 * t*t * (3 - 2*t);
+    alpha.data[4*i+3] = mask[i]*255;
   }
   input.putImageData(alpha, 0, 0);
-  full.globalCompositeOperation = "destination-in";
-  full.imageSmoothingQuality = "high";
-  full.drawImage(input.canvas, 0, 0, width, height);
   const pixels = full.getImageData(0, 0, width, height);
+  full.globalCompositeOperation = "copy";
+  full.drawImage(input.canvas, 0, 0, width, height);
+  refineMask(pixels.data, full.getImageData(0,0,width,height).data, width, height);
+  full.canvas.width = 0;
   const { regions, ids } = findRegions(pixels.data, width, height);
   if (!regions.length || regions.length > 8) {
     throw new Error("Could not isolate the items. Try one to eight separated pieces on a contrasting background.");
@@ -54,29 +54,81 @@ export async function localCutout(photo: File, signal: AbortSignal) {
   for (const region of regions) {
     if (signal.aborted) throw new Error("Processing cancelled.");
     const w = region.right - region.left + 1, h = region.bottom - region.top + 1;
-    const pad = Math.ceil(Math.max(w, h) * 0.05);
-    const out = canvas(w + 2*pad, h + 2*pad);
-    out.fillStyle = "#fff";
-    out.fillRect(0, 0, out.canvas.width, out.canvas.height);
+    const matte = new Uint8ClampedArray(w*h);
+    const out = canvas(w, h);
+
     const histogram = colorHistogram();
     const stride = Math.max(1, Math.floor(Math.sqrt(w*h / 12000)));
-    const crop = out.getImageData(pad, pad, w, h);
+    const crop = out.createImageData(w, h);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const src = (region.top+y)*width + region.left+x;
         if (ids[src] !== region.id) continue;
         if (!(x % stride) && !(y % stride)) histogram.sample(pixels.data, src*4);
-        const opacity = pixels.data[src*4+3] / 255;
-        for (let c = 0; c < 3; c++) {
-          crop.data[(y*w+x)*4+c] = 255 + (pixels.data[src*4+c] - 255) * opacity;
-        }
+        const dest = (y*w+x)*4;
+        matte[y*w+x] = pixels.data[src*4+3];
+        for (let c=0; c<4; c++) crop.data[dest+c] = pixels.data[src*4+c];
       }
     }
-    out.putImageData(crop, pad, pad);
-    const blob = await new Promise<Blob | null>(resolve => out.canvas.toBlob(resolve, "image/jpeg", 0.94));
-    if (!blob) throw new Error("Unable to save this cutout. Try a smaller photo.");
-    pieces.push({ file: new File([blob], "piece.jpg", { type: "image/jpeg" }), color: histogram.result() });
+    out.putImageData(crop, 0, 0);
+    const file = await flatten(out.canvas, 0, 0, w, h);
+    originals.set(file, {photo, left:region.left, top:region.top, w, h, matte});
+    pieces.push({file, color:histogram.result()});
     out.canvas.width = 0;
   }
   return pieces;
+}
+
+// Keep just the cropped alpha channel for corrections. Weak keys let discarded
+// pieces release their source and matte when the intake screen moves on.
+type Layer = { photo: File; left:number; top:number; w:number; h:number; matte:Uint8ClampedArray };
+const originals = new WeakMap<File, Layer>();
+
+async function flatten(source: HTMLCanvasElement, x:number, y:number, w:number, h:number) {
+  const pad = Math.ceil(Math.max(w,h)*0.05);
+  const out = canvas(w+2*pad,h+2*pad);
+  out.fillStyle = "white";
+  out.fillRect(0,0,out.canvas.width,out.canvas.height);
+  out.drawImage(source,x,y,w,h,pad,pad,w,h);
+  const blob = await new Promise<Blob|null>(resolve => out.canvas.toBlob(resolve,"image/jpeg",0.94));
+  out.canvas.width = 0;
+  if (!blob) throw new Error("Could not prepare the cutout.");
+  return new File([blob],"piece.jpg",{type:blob.type});
+}
+
+export async function openLayer(file:File, target:HTMLCanvasElement) {
+  const layer = originals.get(file);
+  const source = layer?.photo ?? file;
+  const image = await createImageBitmap(source);
+  target.width=image.width;
+  target.height=image.height;
+  const ctx=target.getContext("2d")!;
+  ctx.drawImage(image,0,0);
+  if (layer) {
+    const {left,top,w,h,matte}=layer;
+    const crop=ctx.getImageData(left,top,w,h);
+    for(let i=0;i<matte.length;i++) crop.data[4*i+3]=matte[i];
+    ctx.clearRect(0,0,target.width,target.height);
+    ctx.putImageData(crop,left,top);
+  }
+  return {source,image};
+}
+
+export async function saveLayer(photo:File, target:HTMLCanvasElement) {
+  const {width,height}=target;
+  const data=target.getContext("2d")!.getImageData(0,0,width,height).data;
+  let left=width, top=height, right=-1, bottom=-1;
+  for(let i=0;i<width*height;i++) {
+    if(data[4*i+3]<48) continue;
+    const x=i%width, y=Math.floor(i/width);
+    left=Math.min(x,left); right=Math.max(x,right);
+    top=Math.min(y,top); bottom=Math.max(y,bottom);
+  }
+  if(right<left) throw new Error("The cutout is empty. Restore part of the item first.");
+  const w=right-left+1,h=bottom-top+1;
+  const matte=new Uint8ClampedArray(w*h);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) matte[y*w+x]=data[4*((top+y)*width+left+x)+3];
+  const file=await flatten(target,left,top,w,h);
+  originals.set(file,{photo,left,top,w,h,matte});
+  return file;
 }

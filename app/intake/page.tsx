@@ -1,5 +1,6 @@
 "use client";
 
+import TouchUp from "./TouchUp";
 import FitCheck from "./FitCheck";
 import { sizes, normalizeTag } from "@/lib/sizeChart";
 import { swatch } from "@/lib/garmentColor";
@@ -36,6 +37,7 @@ function Intake() {
     setTag(previous?.size ?? "");
     setPhoto(file);
   }
+  const [editing, setEditing] = useState(false);
   const [processing, setProcessing] = useState("");
   const controller = useRef<AbortController | null>(null);
   const [error, setError] = useState("");
@@ -111,7 +113,7 @@ function Intake() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || processing) return;
+    if (editing || pending.current || processing) return;
     const form = new FormData(event.currentTarget);
     const seller = sellers?.find((s) => s.id === sellerId);
 
@@ -195,6 +197,18 @@ function Intake() {
               Background removal is free on this device. The first use downloads about 16 MB.
               Space items apart on a contrasting background for the cleanest cut.
             </p>
+            {photo && !processing && <button type="button" className="w-full rounded-xl border border-teal-800 bg-white py-3 text-teal-900"
+              onClick={() => setEditing(true)}>Clean up cutout · Erase / Restore</button>}
+            {editing && photo && <TouchUp file={photo} close={() => setEditing(false)} apply={result => {
+              setPieces(pieces.length ? pieces.map(p => p === photo ? result : p) : [result]);
+              const next = new Map(detected);
+              next.set(result, next.get(photo) ?? "");
+              next.delete(photo);
+              setDetected(next);
+              setPhoto(result);
+              setEditing(false);
+              setError("");
+            }} />}
             {pieces.length > 0 && <>
               <p role="status">Estimated pieces · {pieces.length}</p>
               <p className="font-normal">Check the cutout. Touching pieces may count as one. Each save creates one SKU.</p>
@@ -204,10 +218,10 @@ function Intake() {
                   <Preview small photo={piece} />Piece {index + 1}
                 </button>)}
               </div>
-              <div className="flex justify-between">
+              {original && <div className="flex justify-between">
                 <button type="button" className="underline" onClick={() => original && runCutout(original)}>Re-cut</button>
                 <button type="button" className="underline" onClick={() => { selectPiece(original); setPieces([]); }}>Use original instead</button>
-              </div>
+              </div>}
             </>}
           </div>
           <label className="block">Item name<input required name="name" className={field} /></label>
