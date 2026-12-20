@@ -1,5 +1,6 @@
 "use client";
 
+import FitCheck from "../intake/FitCheck";
 import Camera from "./Camera";
 import StaffGate from "@/app/intake/StaffGate";
 import Image from "next/image";
@@ -127,6 +128,7 @@ function POS() {
             <p className="text-teal-800">{item.sellers?.name}</p>
             <h2 className="text-3xl font-bold">{item.name}</h2>
             <p>Size {item.size} · {item.color}</p>
+            <FitCheck key={item.sku} tag={item.size} />
             <p className="text-4xl font-bold">{money.format(item.price)}</p>
           </article>}
           {item && (ledger ? (

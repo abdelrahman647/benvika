@@ -12,7 +12,7 @@ begin
   end if;
   if p_name is null or p_name !~ '[^[:space:]]' or length(trim(p_name)) > 120
      or p_color is null or p_color !~ '[^[:space:]]' or length(trim(p_color)) > 50
-     or p_size is null or p_size not in ('S','M','L','XL','XXL')
+     or p_size is null or p_size not in ('XXS','XS','S','M','L','XL','XXL')
      or p_price is null or p_price not between 0.01 and 99999999.99
      or round(p_price,2) <> p_price then
     raise exception 'Invalid item details' using errcode = '22023';

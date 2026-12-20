@@ -1,4 +1,5 @@
-export const sizes = ["S", "M", "L", "XL", "XXL"];
+import { sizes } from "../../lib/sizeChart";
+export { sizes };
 
 export function details(form: FormData) {
   const value = (key: string) => String(form.get(key) ?? "").trim();

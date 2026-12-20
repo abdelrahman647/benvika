@@ -1,5 +1,8 @@
 "use client";
 
+import FitCheck from "./FitCheck";
+import { sizes, normalizeTag } from "@/lib/sizeChart";
+import { swatch } from "@/lib/garmentColor";
 import Link from "next/link";
 import StaffGate from "@/app/intake/StaffGate";
 import { cameraJpeg, Preview } from "./Photo";
@@ -22,6 +25,17 @@ function Intake() {
   const [original, setOriginal] = useState<File>();
   const [pieces, setPieces] = useState<File[]>([]);
   const [photo, setPhoto] = useState<File>();
+  const [colorText, setColorText] = useState("");
+  const [tag, setTag] = useState("");
+  const [detected, setDetected] = useState(new Map<File,string>());
+  const edits = useRef(new WeakMap<File, {color:string; size:string}>());
+  function selectPiece(file?: File, suggestions = detected) {
+    if (photo) edits.current.set(photo, {color:colorText, size:tag});
+    const previous = file && edits.current.get(file);
+    setColorText(previous?.color ?? (file && suggestions.get(file)) ?? "");
+    setTag(previous?.size ?? "");
+    setPhoto(file);
+  }
   const [processing, setProcessing] = useState("");
   const controller = useRef<AbortController | null>(null);
   const [error, setError] = useState("");
@@ -63,9 +77,10 @@ function Intake() {
     try {
       const results = await localCutout(source, request.signal);
       if (request.signal.aborted) return;
-      setPieces(results);
-      // Keep a piece selected so the "After" preview always shows something.
-      setPhoto(results.length === 1 ? results[0] : source);
+      const suggestions = new Map(results.map(p => [p.file, p.color]));
+      setDetected(suggestions);
+      setPieces(results.map(p => p.file));
+      selectPiece(results[0].file, suggestions);
     } catch (e) {
       if (request.signal.aborted) { setError("Photo processing timed out."); return; }
       setError(e instanceof Error ? e.message : "Photo processing failed.");
@@ -89,7 +104,7 @@ function Intake() {
       return;
     }
     setOriginal(jpeg);
-    setPhoto(jpeg);
+    selectPiece(jpeg);
     // Start the free on-device cutout as soon as the photo is ready.
     await runCutout(jpeg);
   }
@@ -104,7 +119,7 @@ function Intake() {
     const color = String(form.get("color") ?? "").trim();
     const size = String(form.get("size") ?? "");
     const price = Number(form.get("price"));
-    if (!seller || !name || !color || !size || !Number.isFinite(price) || price <= 0)
+    if (!seller || !name || !color || color.length > 50 || !sizes.includes(size) || !Number.isFinite(price) || price <= 0)
       return setError("Complete every field and enter a positive price.");
     if (!(photo instanceof File) || !photo.size || !photo.type.startsWith("image/"))
       return setError("Select a piece or choose a photo first.");
@@ -132,7 +147,7 @@ function Intake() {
       <p className="break-all text-xl">{saved.name}</p>
       <Link className="rounded-xl border border-teal-600 p-3 font-bold" href={`/labels?sku=${encodeURIComponent(saved.sku)}`}>Print label</Link>
       <button autoFocus className="rounded-xl bg-lime-300 p-4 font-bold text-teal-950" onClick={() => {
-        setPhoto(pieces[0]);
+        selectPiece(pieces[0]);
         setSaved(undefined);
       }}>{pieces.length ? `Add next piece (${pieces.length} left)` : "Add another item"}</button>
     </main>
@@ -185,24 +200,31 @@ function Intake() {
               <p className="font-normal">Check the cutout. Touching pieces may count as one. Each save creates one SKU.</p>
               <div className="grid grid-cols-3 gap-2">
                 {pieces.map((piece, index) => <button key={index} type="button" aria-pressed={piece === photo}
-                  className="rounded-xl border-2 bg-white p-1 aria-pressed:border-teal-800" onClick={() => setPhoto(piece)}>
+                  className="rounded-xl border-2 bg-white p-1 aria-pressed:border-teal-800" onClick={() => selectPiece(piece)}>
                   <Preview small photo={piece} />Piece {index + 1}
                 </button>)}
               </div>
               <div className="flex justify-between">
                 <button type="button" className="underline" onClick={() => original && runCutout(original)}>Re-cut</button>
-                <button type="button" className="underline" onClick={() => { setPhoto(original); setPieces([]); }}>Use original instead</button>
+                <button type="button" className="underline" onClick={() => { selectPiece(original); setPieces([]); }}>Use original instead</button>
               </div>
             </>}
           </div>
           <label className="block">Item name<input required name="name" className={field} /></label>
           <div className="grid grid-cols-2 gap-3">
-            <label>Color<input required name="color" className={field} /></label>
-            <label>Size<select required name="size" className={field}>
+            <label>Color
+              <span className="relative block">
+                <input required maxLength={50} name="color" className={field + " pr-9"} value={colorText} onChange={e => setColorText(e.target.value)} />
+                {swatch(colorText) && <span aria-hidden="true" className="absolute right-3 top-4 h-5 w-5 rounded-full border" style={{backgroundColor:swatch(colorText)}} />}
+              </span>
+              {photo && detected.get(photo) && <span className="text-xs font-normal text-teal-800">Suggested · {detected.get(photo)}</span>}
+            </label>
+            <label>Size<select required name="size" className={field} value={tag} onChange={e => setTag(normalizeTag(e.target.value))}>
               <option value="">Select size</option>
-              {["S","M","L","XL","XXL"].map(size => <option key={size}>{size}</option>)}
+              {sizes.map(size => <option key={size}>{size}</option>)}
             </select></label>
           </div>
+          <FitCheck tag={tag} />
           <label className="block">Price (EGP)<input required type="number" name="price" inputMode="decimal" min="0.01" step="0.01" className={field} /></label>
         </fieldset>
         {processing && <p role="status">{processing}</p>}
