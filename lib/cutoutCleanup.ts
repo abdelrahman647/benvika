@@ -696,6 +696,50 @@ export function clearStandTip(alpha: Uint8ClampedArray, w: number, h: number) {
     rows.push([start, l, r]);
     missing = 0;
   }
-  if (rows.length < h * .025) return;
+  if (rows.length < h * .025) {
+    clearJoinedStand(alpha, w, h);
+    return;
+  }
   for (const [start, l, r] of rows) alpha.fill(0, start + l, start + r);
+}
+
+// When the rod touches one leg, look for a sudden step in the gap and
+// repeated perforations. Continue the two inner seams only to their meeting
+// point, leaving a small margin on each side to protect the fabric.
+function clearJoinedStand(alpha: Uint8ClampedArray, w: number, h: number) {
+  if (h < 2 * w) return;
+  const mid = Math.floor(w / 2);
+  const span = Math.round(.22 * w);
+  function gap(y: number) {
+    let l = mid, r = mid;
+    while (l > 0 && alpha[y*w+l-1] < 48) l--;
+    while (r < w && alpha[y*w+r] < 48) r++;
+    return [l,r];
+  }
+  for (let y = Math.floor(h*.87); y > h*.5; y--) {
+    const [l,r] = gap(y);
+    if (r-l < .08*w || r-l > .23*w || l < .32*w || r > .68*w) continue;
+    const [a,b] = gap(y + span);
+    const dl = (l-a)/span, dr = (b-r)/span;
+    if (dl < .03 || dr < .03 || dl > .25 || dr > .25) continue;
+    const [u,v] = gap(y-4);
+    if (v-u > (r-l)*.48) continue;
+    const length = Math.min(Math.floor((r-l)/(dl+dr)), Math.round(w*.42));
+    let dotted = false;
+    for (let x=l+4; x<r-4 && !dotted; x++) {
+      let changes = 0, filled = false;
+      for (let d=1; d<length && x>l+dl*d && x<r-dr*d; d++) {
+        const solid = alpha[(y-d)*w+x] >= 128;
+        if (solid !== filled) changes++;
+        filled = solid;
+      }
+      dotted = changes >= 5;
+    }
+    if (!dotted) continue;
+    for (let d=1; d<length; d++) {
+      const start = (y-d)*w;
+      alpha.fill(0, start+Math.ceil(l+dl*d)+1, start+Math.floor(r-dr*d)-1);
+    }
+    return;
+  }
 }

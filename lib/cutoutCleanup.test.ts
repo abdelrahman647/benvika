@@ -190,3 +190,20 @@ it("clears a narrow stand above an open leg gap and keeps wider fabric", () => {
     expect(mask[12060]).toBe(255);
   }
 });
+
+it("requires perforations to trim a stand that touches one leg", () => {
+  for (const dotted of [true, false]) {
+    const mask = new Uint8ClampedArray(200 * 550);
+    for (let y = 0; y < 550; y++) {
+      const offset = y * 200;
+      const gap = Math.max(0, Math.floor((y-300)/6));
+      mask.fill(255, offset+10, offset+100-gap);
+      mask.fill(255, offset+100+gap, offset+190);
+      if (y < 384) mask.fill(255, offset+98, offset+116);
+      if (dotted && (y === 366 || y === 352)) mask[offset+102] = 0;
+    }
+    clearStandTip(mask, 200, 550);
+    expect(mask[375*200+102]).toBe(dotted ? 0 : 255);
+    expect(mask[375*200+113]).toBe(255);
+  }
+});
