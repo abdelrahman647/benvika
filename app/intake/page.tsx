@@ -1,6 +1,7 @@
 "use client";
 
 import TouchUp from "./TouchUp";
+import SizeScanner from "@/app/size-scanner/SizeScanner";
 import FitCheck from "./FitCheck";
 import { sizes, normalizeTag } from "@/lib/sizeChart";
 import { swatch } from "@/lib/garmentColor";
@@ -27,10 +28,12 @@ function Intake() {
   const [pieces, setPieces] = useState<File[]>([]);
   const [photo, setPhoto] = useState<File>();
   const [colorText, setColorText] = useState("");
+  const [scanning, setScanning] = useState(false);
   const [tag, setTag] = useState("");
   const [detected, setDetected] = useState(new Map<File,string>());
   const edits = useRef(new WeakMap<File, {color:string; size:string}>());
   function selectPiece(file?: File, suggestions = detected) {
+    setScanning(false);
     if (photo) edits.current.set(photo, {color:colorText, size:tag});
     const previous = file && edits.current.get(file);
     setColorText(previous?.color ?? (file && suggestions.get(file)) ?? "");
@@ -113,7 +116,7 @@ function Intake() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (editing || pending.current || processing) return;
+    if (scanning || editing || pending.current || processing) return;
     const form = new FormData(event.currentTarget);
     const seller = sellers?.find((s) => s.id === sellerId);
 
@@ -238,12 +241,24 @@ function Intake() {
               {sizes.map(size => <option key={size}>{size}</option>)}
             </select></label>
           </div>
+          {photo && <div className="space-y-2">
+            <button type="button" className="w-full rounded-xl border border-teal-800 bg-white py-3 text-teal-900"
+              aria-expanded={scanning} onClick={() => setScanning(!scanning)}>
+              {scanning ? "Cancel tag scan" : "Read size from tag"}
+            </button>
+            {scanning && <div onKeyDown={e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault(); }}>
+              <SizeScanner onConfirm={size => {
+                setTag(normalizeTag(size));
+                setScanning(false);
+              }} />
+            </div>}
+          </div>}
           <FitCheck tag={tag} />
           <label className="block">Price (EGP)<input required type="number" name="price" inputMode="decimal" min="0.01" step="0.01" className={field} /></label>
         </fieldset>
         {processing && <p role="status">{processing}</p>}
         {error && <p role="alert" className="text-red-700">{error}</p>}
-        <button disabled={busy || !!processing || !photo || !sellers?.length} className={button}>{busy ? "Saving…" : "Add item"}</button>
+        <button disabled={scanning || busy || !!processing || !photo || !sellers?.length} className={button}>{busy ? "Saving…" : "Add item"}</button>
       </form>
     </main>
   );

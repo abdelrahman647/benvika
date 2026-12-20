@@ -16,7 +16,7 @@ if (!url?.startsWith("https://") || !key?.startsWith("sb_publishable_")) {
 const src = resolve("apk-web-src");
 rmSync(src, { recursive: true, force: true });
 mkdirSync(src, { recursive: true });
-for (const file of ["app/globals.css","app/mobile","app/intake","app/inventory","app/labels","app/pos",
+for (const file of ["app/globals.css","app/mobile","app/size-scanner","app/intake","app/inventory","app/labels","app/pos",
   "app/dashboard","app/status","lib","public","tsconfig.json","postcss.config.js","tailwind.config.ts"]) {
   cpSync(file, resolve(src, file), { recursive: true, filter: s => !s.endsWith(".test.ts") });
 }

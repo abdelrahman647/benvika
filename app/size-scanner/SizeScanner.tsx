@@ -3,11 +3,13 @@
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  LETTER_SIZES,
+
   detectSize,
   normalizeSizeToken,
   type SizeDetection,
 } from "./sizeUtils";
+
+import { sizes } from "@/lib/sizeChart";
 
 type TesseractModule = typeof import("tesseract.js");
 type OcrWorker = Awaited<ReturnType<TesseractModule["createWorker"]>>;
@@ -195,7 +197,8 @@ export default function SizeScanner({ onConfirm, className = "" }: SizeScannerPr
     [],
   );
 
-  const normalizedChosen = normalizeSizeToken(chosen);
+  const token = normalizeSizeToken(chosen);
+  const normalizedChosen = token && sizes.includes(token) ? token : null;
 
   function cancel() {
     runRef.current += 1;
@@ -215,7 +218,7 @@ export default function SizeScanner({ onConfirm, className = "" }: SizeScannerPr
 
   function confirmSize() {
     if (busy) return;
-    const normalized = normalizeSizeToken(chosen);
+    const normalized = normalizedChosen;
     if (!normalized) return;
     setChosen(normalized);
     setConfirmed(normalized);
@@ -312,15 +315,14 @@ export default function SizeScanner({ onConfirm, className = "" }: SizeScannerPr
         <p className="text-xs font-bold tracking-widest text-teal-800">SIZE TAG SCANNER</p>
         <h2 className="text-xl font-bold">Read the clothing size tag</h2>
         <p className="text-sm text-stone-600">
-          Recognizes letter sizes (XXS–XXXL), numeric sizes (34–62) and waist/length
-          (W32 L34, 32x34). Text recognition runs free on this device; photos are not uploaded.
+          Use a clear photo of the tag. Confirm a size from XXS to XXL. The tag photo stays on this device.
         </p>
       </header>
 
       <div className="grid grid-cols-2 gap-2">
         {[
           { label: "Scan size tag", capture: "environment" as const },
-          { label: "Choose photo", capture: undefined },
+          { label: "Choose tag photo", capture: undefined },
         ].map(({ label, capture }) => (
           <label
             key={label}
@@ -498,14 +500,14 @@ export default function SizeScanner({ onConfirm, className = "" }: SizeScannerPr
           value={chosen}
           onChange={(event) => choose(event.target.value)}
           disabled={busy}
-          placeholder="e.g. XL, 42, W32 L34, 32x34"
+          placeholder="e.g. XL or 2XL"
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
           className="block w-full rounded-xl border border-stone-300 bg-white px-3 py-3 text-base font-normal uppercase placeholder:normal-case focus:outline-teal-700 disabled:opacity-50"
         />
         <div className="grid grid-cols-4 gap-2">
-          {LETTER_SIZES.map((size) => {
+          {sizes.map((size) => {
             const selected = normalizedChosen === size;
             return (
               <button
@@ -527,7 +529,7 @@ export default function SizeScanner({ onConfirm, className = "" }: SizeScannerPr
         </div>
         {chosen.trim() !== "" && !normalizedChosen && (
           <p className="text-xs font-semibold text-amber-800">
-            Not a supported size. Use XXS–XXXL, 34–62, W32 L34 or 32x34.
+            Outside the XXS–XXL chart. Verify the tag or measure the item before choosing a size.
           </p>
         )}
         <button
