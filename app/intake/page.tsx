@@ -9,7 +9,8 @@ import Link from "next/link";
 import StaffGate from "@/app/intake/StaffGate";
 import { cameraJpeg, Preview } from "./Photo";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { cutoutAlternative, localCutout } from "./localCutout";
+import { suggestedName } from "./garmentHints";
+import { garmentHints, cutoutAlternative, localCutout } from "./localCutout";
 import {
   decideAutoSize,
   scanProductSize,
@@ -39,6 +40,13 @@ function Intake() {
   const [sellerId, setSellerId] = useState("");
   const [original, setOriginal] = useState<File>();
   const [pieces, setPieces] = useState<File[]>([]);
+  const [draft, setDraft] = useState({name:"", price:"", category:""});
+  const drafts = useRef(new WeakMap<File, typeof draft>());
+  function updateDraft(patch: Partial<typeof draft>) {
+    const next = {...draft, ...patch};
+    if (photoRef.current) drafts.current.set(photoRef.current, next);
+    setDraft(next);
+  }
   const [photo, setPhoto] = useState<File>();
   const [colorText, setColorText] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -76,7 +84,11 @@ function Intake() {
   }
 
   function selectPiece(file?: File, suggestions = detected) {
-    if (photoRef.current !== file) setPieceKey(key => key + 1);
+    if (photoRef.current !== file) {
+      setPieceKey(key => key + 1);
+      const next = file && drafts.current.get(file);
+      setDraft(next ?? {name:"", price:"", category:""});
+    }
     setScanning(false);
     const previous = file ? edits.current.get(file) : undefined;
     const color = previous?.color ?? (file ? suggestions.get(file) : undefined) ?? "";
@@ -90,6 +102,7 @@ function Intake() {
   }
 
   function changeColor(value: string) {
+    if (draft.category) updateDraft({name:suggestedName(value, draft.category)});
     setColorText(value);
     colorRef.current = value;
     rememberEdits(photoRef.current, { color: value });
@@ -135,6 +148,7 @@ function Intake() {
     const alternative = cutoutAlternative(current);
     if (!alternative) return;
     const next = alternative.file;
+    drafts.current.set(next, draft);
     const currentEdits = edits.current.get(current);
     if (currentEdits) edits.current.set(next, currentEdits);
     const colorSuggestion = detected.get(current);
@@ -240,7 +254,17 @@ function Intake() {
       const suggestions = new Map(results.map(p => [p.file, p.color]));
       setDetected(suggestions);
       setPieces(results.map(p => p.file));
-      selectPiece(results[0].file, suggestions);
+      const recutting = source === original && pieces.length === results.length;
+      results.forEach(({file}, i) => {
+        const from = recutting ? pieces[i] : results.length === 1 ? source : undefined;
+        if (!from) return;
+        const prior = drafts.current.get(from);
+        if (prior) drafts.current.set(file, prior);
+        const existing = edits.current.get(from);
+        if (existing) edits.current.set(file, existing);
+      });
+      const index = recutting && photo ? Math.max(0, pieces.indexOf(photo)) : 0;
+      selectPiece(results[index].file, suggestions);
     } catch (e) {
       if (request.signal.aborted) { setError("Photo processing timed out."); return; }
       setError(e instanceof Error ? e.message : "Photo processing failed.");
@@ -254,7 +278,6 @@ function Intake() {
     if (!file || processing || busy) return;
     setProcessing("Preparing photo…");
     setError("");
-    setPieces([]);
     let jpeg: File;
     try {
       jpeg = await cameraJpeg(file);
@@ -263,7 +286,9 @@ function Intake() {
       setError("Could not open that photo. Try a JPEG or PNG under 24 MB.");
       return;
     }
+    setPieces([]);
     updateAutoScans(map => map.clear());
+    if (!photo) drafts.current.set(jpeg, draft);
     setOriginal(jpeg);
     selectPiece(jpeg);
     // Start the free on-device cutout as soon as the photo is ready.
@@ -293,6 +318,7 @@ function Intake() {
       photoRef.current = undefined;
       activeScan.current = null;
       updateAutoScans((next) => { next.delete(photo); });
+      setDraft({name:"", price:"", category:""});
       setPhoto(undefined);
       setOriginal(undefined);
       setPieces(pieces.filter(piece => piece !== photo));
@@ -317,6 +343,8 @@ function Intake() {
     </main>
   );
 
+  const hints = photo && garmentHints(photo);
+  const categories = Array.from(new Set([hints?.category, "Jacket", "Hoodie", "T-shirt", "Trousers", "Dress", "Set"].filter((x): x is string => !!x)));
   const photoScan = photo ? autoScans.get(photo) : undefined;
   const scanResult = photoScan?.status === "done" ? photoScan.result : undefined;
   const alternative = photo ? cutoutAlternative(photo) : undefined;
@@ -359,17 +387,17 @@ function Intake() {
                 </figure>
               </div>
             )}
-            <p className="text-xs font-normal text-stone-600">
-              Background removal is free on this device. The first use downloads about 16 MB.
-              Check the edges after automatic cleanup. Try the gentler cut if details are missing.
-              Space items apart on a contrasting background for the cleanest cut.
-            </p>
-            {photo && !processing && <div className="grid gap-2">
-              <button type="button" className="w-full rounded-xl border border-teal-800 bg-white py-3 text-teal-900"
-                onClick={() => setEditing(true)}>Clean up cutout · Erase / Restore</button>
+            {!original && photo && <Preview photo={photo} />}
+            {!original && !photo && <p className="text-xs font-normal text-stone-600">
+              Use a plain background and leave space between pieces. First use downloads about 16 MB.
+            </p>}
+            {hints?.warning && <p role="status" className="rounded-xl bg-amber-50 p-3 text-amber-950">{hints.warning}</p>}
+            {photo && !processing && <div className="flex items-center justify-center gap-3">
+              <button type="button" className="shrink-0 py-2 text-teal-900 underline"
+                onClick={() => setEditing(true)}>Touch up edges</button>
               {alternative && <button type="button" className="w-full rounded-xl border border-teal-800 bg-teal-50 py-3 text-teal-900"
                 onClick={switchCutoutVariant}>
-                {alternative.gentler ? "Use gentler cut · keep more details" : "Use stronger automatic cleanup"}
+                {alternative.gentler ? "Use gentler cut" : "Use stronger automatic cleanup"}
               </button>}
             </div>}
             {editing && photo && <TouchUp file={photo} close={() => setEditing(false)} apply={result => {
@@ -379,6 +407,7 @@ function Intake() {
               next.set(result, next.get(previous) ?? "");
               next.delete(previous);
               setDetected(next);
+              drafts.current.set(result, draft);
               const previousEdits = edits.current.get(previous);
               if (previousEdits) edits.current.set(result, previousEdits);
               const previousScan = autoScansRef.current.get(previous);
@@ -392,20 +421,36 @@ function Intake() {
             }} />}
             {pieces.length > 0 && <>
               <p role="status">Estimated pieces · {pieces.length}</p>
-              <p className="font-normal">Check the cutout. Touching pieces may count as one. Each save creates one SKU.</p>
+              {pieces.length > 1 && <><p className="font-normal">Check the cutout. Touching pieces may count as one. Each save creates one SKU.</p>
               <div className="grid grid-cols-3 gap-2">
                 {pieces.map((piece, index) => <button key={index} type="button" aria-pressed={piece === photo}
                   className="rounded-xl border-2 bg-white p-1 aria-pressed:border-teal-800" onClick={() => selectPiece(piece)}>
                   <Preview small photo={piece} />Piece {index + 1}
                 </button>)}
               </div>
-              {original && <div className="flex justify-between">
+              </>}
+              {original && pieces.length === 1 && <div className="flex justify-between">
                 <button type="button" className="underline" onClick={() => original && runCutout(original)}>Re-cut</button>
-                <button type="button" className="underline" onClick={() => { selectPiece(original); setPieces([]); }}>Use original instead</button>
+                <button type="button" className="underline" onClick={() => {
+                  drafts.current.set(original, draft);
+                  if (photo) rememberEdits(original, {color:colorText, size:tag, manualSize:true});
+                  selectPiece(original);
+                  setPieces([]);
+                }}>Use original instead</button>
               </div>}
             </>}
           </div>
-          <label className="block">Item name<input required name="name" className={field} /></label>
+          <label className="block">Item name<input required name="name" maxLength={120} className={field}
+            placeholder="Type a name or pick below" value={draft.name}
+            onChange={e => updateDraft({name:e.target.value, category:""})} /></label>
+          {photo && <div role="group" aria-label="Quick names" className="flex flex-wrap gap-2">
+            {categories.map(category => <button key={category} type="button"
+              aria-pressed={draft.category===category}
+              className="min-h-11 rounded-full border border-stone-300 bg-white px-3 text-sm aria-pressed:bg-teal-950 aria-pressed:text-white"
+              onClick={() => updateDraft({category, name:suggestedName(colorText,category)})}>
+              {hints?.category===category ? suggestedName(colorText,category) : category}
+            </button>)}
+          </div>}
           <div className="grid grid-cols-2 gap-3">
             <label>Color
               <span className="relative block">
@@ -419,6 +464,14 @@ function Intake() {
               {sizes.map(size => <option key={size}>{size}</option>)}
             </select></label>
           </div>
+          {hints && hints.colors.length > 1 && <div role="group" aria-label="Detected colors" className="flex flex-wrap gap-2">
+            {[...hints.colors, hints.colors.join(" / ")].map(color => <button type="button" key={color}
+              className="min-h-11 rounded-full border border-stone-300 bg-white px-3 text-sm aria-pressed:border-teal-800 aria-pressed:bg-teal-50"
+              aria-pressed={colorText===color} onClick={() => changeColor(color)}>
+              {swatch(color) && <span className="mr-2 inline-block h-3 w-3 rounded-full border" style={{backgroundColor:swatch(color)}}/>}
+              {color}
+            </button>)}
+          </div>}
           <div role="group" aria-label="Quick size choices" className="grid grid-cols-4 gap-2">
             {sizes.map(size => (
               <button key={size} type="button" aria-pressed={tag === size} onClick={() => chooseSize(size)}
@@ -429,10 +482,10 @@ function Intake() {
           </div>
           {photo && !processing && (
             <div className="space-y-2 text-sm font-normal">
-              {(!photoScan || photoScan.status === "scanning") && (
+              {!tag && (!photoScan || photoScan.status === "scanning") && (
                 <p role="status" className="text-xs text-stone-600">Reading the size from the photo…</p>
               )}
-              {photoScan?.status === "error" && (
+              {!tag && photoScan?.status === "error" && (
                 <p className="text-xs text-stone-600">Could not read a size tag from this photo. Choose a size or use “Read size from tag”.</p>
               )}
               {scanResult?.status === "confident" && scanResult.size && (
@@ -443,7 +496,7 @@ function Intake() {
                       <button type="button" onClick={() => chooseSize(scanResult.size!)} className="rounded-lg border border-teal-800 bg-white px-3 py-1 font-bold text-teal-900">Use {scanResult.size}</button>
                     </div>
               )}
-              {scanResult && scanResult.status !== "confident" && (
+              {!tag && scanResult && scanResult.status !== "confident" && (
                 <div className="rounded-xl border border-amber-300 bg-amber-50 p-2 text-stone-800">
                   {scanResult.candidates.length > 0 ? <>
                     <p className="font-bold text-amber-900">Possible size from photo — tap to use</p>
@@ -473,7 +526,7 @@ function Intake() {
             </div>}
           </div>}
           <FitCheck key={pieceKey} tag={tag} onAutoFit={applyFitSuggestion} onChooseFit={(size) => chooseSize(size)} />
-          <label className="block">Price (EGP)<input required type="number" name="price" inputMode="decimal" min="0.01" step="0.01" className={field} /></label>
+          <label className="block">Price (EGP)<input required type="number" name="price" value={draft.price} onChange={e => updateDraft({price:e.target.value})} inputMode="decimal" min="0.01" step="0.01" className={field} /></label>
         </fieldset>
         {processing && <p role="status">{processing}</p>}
         {error && <p role="alert" className="text-red-700">{error}</p>}

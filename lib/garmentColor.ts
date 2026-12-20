@@ -28,6 +28,19 @@ export function colorHistogram() {
       counts.set(shade, (counts.get(shade) ?? 0) + 1);
       samples++;
     },
+    colors() {
+      const ranked = Array.from(counts).filter(([,n]) => samples >= 10 && n/samples >= .12)
+        .sort((a,b) => b[1]-a[1]).map(([name]) => name);
+      // Suppress common shading transitions in the optional accent chips.
+      const tonalGroups = [
+        ["Black", "Grey"], ["Grey", "White"], ["Orange", "Brown"],
+        ["Blue", "Light blue"], ["Navy", "Blue"], ["Red", "Burgundy"],
+        ["Cream", "White"], ["Beige", "Cream"],
+      ];
+      return ranked.filter((name, i) => !i ||
+        !tonalGroups.some(group => group.includes(ranked[0]) && group.includes(name))
+      ).slice(0,2);
+    },
     result() {
       const [winner] = Array.from(counts).sort((a,b) => b[1]-a[1]);
       return samples < 10 ? "" : winner[1] / samples <= 0.5 ? "Multicolor" : winner[0];

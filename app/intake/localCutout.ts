@@ -1,3 +1,4 @@
+import { photoHints, type GarmentHints } from "./garmentHints";
 import { refineMask } from "@/lib/refineMask";
 import { colorHistogram } from "@/lib/garmentColor";
 import { findRegions } from "@/lib/regions";
@@ -70,13 +71,13 @@ export async function localCutout(photo: File, signal: AbortSignal) {
     const cleanMatte = new Uint8ClampedArray(w*h);
     let baseArea = 0;
 
-    const histogram = colorHistogram();
+
     const stride = Math.max(1, Math.floor(Math.sqrt(w*h / 12000)));
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const src = (region.top+y)*width + region.left+x;
         if (ids[src] !== region.id) continue;
-        if (!(x % stride) && !(y % stride)) histogram.sample(pixels.data, src*4);
+
         const baseAlpha = pixels.data[src*4+3];
         const cleanAlpha = cleaned.alpha[src];
         baseMatte[y*w+x] = baseAlpha;
@@ -98,11 +99,18 @@ export async function localCutout(photo: File, signal: AbortSignal) {
         }
       }
       out.putImageData(crop, 0, 0);
-      const file = await flatten(out.canvas, 0, 0, w, h);
+      const histogram = colorHistogram();
+      for (let y=0; y<h; y+=stride) for (let x=0; x<w; x+=stride)
+        histogram.sample(crop.data, (y*w+x)*4);
+      const clipped = region.left <= 1 || region.top <= 1 ||
+        region.right >= width-2 || region.bottom >= height-2;
+      const box = photoHints(matte, w, h, clipped, histogram.colors());
+      const file = await flatten(out.canvas, box.left, box.top, box.width, box.height);
+      hints.set(file, box.hints);
       out.canvas.width = 0;
       const layer: Layer = { photo, left: region.left, top: region.top, w, h, matte };
       originals.set(file, layer);
-      return file;
+      return {file, color: histogram.result()};
     };
 
     clearStandTip(cleanMatte, w, h);
@@ -114,17 +122,16 @@ export async function localCutout(photo: File, signal: AbortSignal) {
       cleanArea > 0 &&
       removedShare <= MAX_AUTO_CLEANUP_SHARE;
 
-    const color = histogram.result();
+
     if (useStrong) {
-      const strongFile = await renderPiece(cleanMatte);
-      const gentleFile = await renderPiece(baseMatte);
+      const {file: strongFile, color} = await renderPiece(cleanMatte);
+      const {file: gentleFile} = await renderPiece(baseMatte);
       const pair: CutoutPair = { strong: strongFile, gentle: gentleFile };
       variants.set(strongFile, pair);
       variants.set(gentleFile, pair);
       pieces.push({ file: strongFile, color });
     } else {
-      const file = await renderPiece(baseMatte);
-      pieces.push({ file, color });
+      pieces.push(await renderPiece(baseMatte));
     }
     if (signal.aborted) throw new Error("Processing cancelled.");
   }
@@ -134,6 +141,8 @@ export async function localCutout(photo: File, signal: AbortSignal) {
 // Keep just the cropped alpha channel for corrections. Weak keys let discarded
 // pieces release their source and matte when the intake screen moves on.
 type Layer = { photo: File; left:number; top:number; w:number; h:number; matte:Uint8ClampedArray };
+const hints = new WeakMap<File, GarmentHints>();
+export function garmentHints(file:File) { return hints.get(file); }
 const originals = new WeakMap<File, Layer>();
 type CutoutPair = { strong: File; gentle: File };
 const variants = new WeakMap<File, CutoutPair>();
