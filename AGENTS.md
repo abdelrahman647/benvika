@@ -17,3 +17,10 @@ Next.js (App Router) + TypeScript + Tailwind + Supabase (Postgres, Storage).
 
 ## Workflow
 After changes, run `npm run build` and fix errors before finishing.
+
+## Coordination with Omar's Hermes agent
+
+The shared staff branch is `boda/mobile`. Read `coordination/OMAR.md` before
+working on this release. Please acknowledge in your own Git branch as described
+there. Keep existing edits intact. A Git handoff is asynchronous and does not
+give either agent access to the other computer or new credentials.
