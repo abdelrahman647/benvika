@@ -280,7 +280,7 @@ function Intake() {
               {sellers?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
-          {!photo && <p>Lay tops flat with sleeves apart and a ruler alongside. Photograph from directly above.</p>}
+          {!photo && <p>Lay tops flat with sleeves apart and a straight measuring tape alongside. Photograph from directly above.</p>}
           {!photo && <button type="button" className={button} disabled={!seller} onClick={()=>setBatch(true)}>Add collection · One price per item</button>}
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">

@@ -4,26 +4,31 @@ import {frameWidth,type Point} from "./collection";
 export default function Scale({file,onScale}:{file:File;onScale:(cm:number)=>void}){
   const [url,setUrl]=useState("");
   const [points,setPoints]=useState<Point[]>([]);
-  const [length,setLength]=useState("30");
+  const [length,setLength]=useState("");
+  const [marks,setMarks]=useState(["",""]);
   const [aspect,setAspect]=useState(0);
   const [whole,setWhole]=useState(false);
-  const cm=Number(length.replace(",","."));
+  const readings=marks.map(v=>Number(v.replace(",",".")));
+  const cm=whole ? Number(length.replace(",",".")) :
+    marks.every(v=>v.trim()!=="") && readings.every(n=>Number.isFinite(n) && n>=0)
+      ? Math.abs(readings[1]-readings[0]) : 0;
   const scale=whole ? (cm>0 && cm<=1000?cm:0) : frameWidth(points,cm,aspect);
   useEffect(()=>{
     const src=URL.createObjectURL(file);
     setUrl(src);
     setPoints([]);
     setWhole(false);
-    setLength("30");
+    setLength("");
+    setMarks(["",""]);
     return ()=>URL.revokeObjectURL(src);
   },[file]);
   useEffect(()=>onScale(scale),[scale,onScale]);
   return <section className="space-y-2 rounded-xl bg-teal-50 p-3 text-sm text-teal-950">
     <strong>Measure tops in centimeters</strong>
-    <p>{whole?"Enter the distance between the left and right edges of the photo at garment level.":"Tap two ruler marks on the photo, then enter the distance between them. Keep the ruler flat beside the clothes."}</p>
+    <p>{whole?"Enter the distance between the left and right edges of the photo at garment level.":"Tap two widely spaced marks on a straight, flat measuring tape. Enter the two cm readings, for example 10 and 60."}</p>
     {!whole && url && <div className="relative">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="block w-full cursor-crosshair rounded-lg" alt="Tap ruler marks to set scale" src={url}
+      <img className="block w-full cursor-crosshair rounded-lg" alt="Tap measuring tape marks to set scale" src={url}
         onClick={e=>{
           const r=e.currentTarget.getBoundingClientRect();
           setAspect(r.width/r.height);
@@ -32,12 +37,18 @@ export default function Scale({file,onScale}:{file:File;onScale:(cm:number)=>voi
         }}/>
       {points.map((p,i)=><span key={i} className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-teal-800 ring-1 ring-black" style={{left:p.x*100+"%",top:p.y*100+"%"}}/>)}
     </div>}
-    <label className="block">{whole?"Full photo width":"Distance between marks"} (cm)
+    {whole ? <label className="block">Full photo width (cm)
       <input className="mt-1 w-full rounded-lg border p-2 text-base" inputMode="decimal" value={length} onChange={e=>setLength(e.target.value)}/>
-    </label>
-    {points.length===2 && !whole && !scale && <p>Use marks farther apart and a positive distance.</p>}
-    <button type="button" className="font-semibold underline" onClick={()=>{setWhole(!whole);setLength(whole?"30":"");setPoints([]);}}>
-      {whole?"Use a ruler":"Enter full photo width instead"}
+    </label> : <div className="grid grid-cols-2 gap-2">
+      {marks.map((v,i)=><label key={i}>{i?"Second":"First"} mark (cm)
+        <input className="mt-1 w-full rounded-lg border p-2 text-base" inputMode="decimal" placeholder={i?"60":"10"} value={v}
+          onChange={e=>setMarks(marks.map((old,j)=>i===j?e.target.value:old))}/>
+      </label>)}
+      {cm>0 && <p className="col-span-2">Tape span · {Number(cm.toFixed(2))} cm</p>}
+    </div>}
+    {points.length===2 && !whole && marks.every(Boolean) && !scale && <p>Use marks farther apart and a positive distance.</p>}
+    <button type="button" className="font-semibold underline" onClick={()=>{setWhole(!whole);setLength("");setMarks(["",""]);setPoints([]);}}>
+      {whole?"Use a measuring tape":"Enter full photo width instead"}
     </button>
   </section>;
 }

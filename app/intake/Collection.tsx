@@ -87,7 +87,7 @@ export default function Collection({seller,close}:{seller:Seller;close:()=>void}
     <p className="text-sm font-bold text-teal-800">{seller.name}</p>
     <h1 className="text-3xl font-bold">{done?pieces.length+" listed":"Add a collection"}</h1>
     {done?<Link className={action} href="/inventory">View stock</Link>:<>
-      <p>Lay up to 8 tops upright with space between them. Shoot straight down. Spread sleeves away from the body and place a ruler flat beside the garments. Exclude the ruler if detected as an item.</p>
+      <p>Lay up to 8 tops upright with space between them. Shoot straight down. Spread sleeves away from the body and lay a measuring tape straight and flat beside the garments. Exclude the tape if detected as an item.</p>
       <fieldset disabled={!!busy || locked} className="space-y-4">
         <div className="grid grid-cols-2 gap-2">
           {["Take photo","Choose photo"].map((title,i)=><label key={title} className={action}>{title}
