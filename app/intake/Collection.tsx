@@ -1,3 +1,4 @@
+import { useText, decimal } from "../mobile/language";
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
 import {generateSku} from "@/lib/sku";
@@ -14,6 +15,7 @@ const field="block w-full rounded-xl border bg-white p-3 text-base";
 const action="block w-full rounded-xl bg-teal-950 p-4 text-center font-bold text-white disabled:opacity-50";
 
 export default function Collection({seller,close}:{seller:Seller;close:()=>void}){
+  const t = useText();
   const [pieces,setPieces]=useState<Piece[]>([]);
   const [price,setPrice]=useState("");
   const [original,setOriginal]=useState<File>();
@@ -85,41 +87,41 @@ export default function Collection({seller,close}:{seller:Seller;close:()=>void}
   }
   return <main className="mx-auto max-w-lg space-y-4 bg-stone-50 p-4">
     <p className="text-sm font-bold text-teal-800">{seller.name}</p>
-    <h1 className="text-3xl font-bold">{done?pieces.length+" listed":"Add a collection"}</h1>
-    {done?<Link className={action} href="/inventory">View stock</Link>:<>
-      <p>Lay up to 8 tops upright with space between them. Shoot straight down. Spread sleeves away from the body and lay a measuring tape straight and flat beside the garments. Exclude the tape if detected as an item.</p>
+    <h1 className="text-3xl font-bold">{done?pieces.length+t(" listed"):t("Add a collection")}</h1>
+    {done?<Link className={action} href="/inventory">{t("View stock")}</Link>:<>
+      <p>{t("Lay up to 8 tops upright with space between them. Shoot straight down. Spread sleeves away from the body and lay a measuring tape straight and flat beside the garments. Exclude the tape if detected as an item.")}</p>
       <fieldset disabled={!!busy || locked} className="space-y-4">
         <div className="grid grid-cols-2 gap-2">
-          {["Take photo","Choose photo"].map((title,i)=><label key={title} className={action}>{title}
+          {["Take photo","Choose photo"].map((title,i)=><label key={title} className={action}>{t(title)}
             <input className="sr-only" type="file" capture={i===0?"environment":undefined} accept="image/*"
               onChange={e=>{const file=e.target.files?.[0];if(file)void take(file);e.target.value="";}}/>
           </label>)}
         </div>
-        <label className="block font-semibold">Price per garment (EGP)
-          <input className={field} inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value.replace(",","."))}/>
+        <label className="block font-semibold">{t("Price per garment (EGP)")}
+          <input className={field} inputMode="decimal" value={price} onChange={e=>setPrice(decimal(e.target.value))}/>
         </label>
         {original && <Scale file={original} onScale={setWidth}/>}
-        {!!ready.length && <p className="font-bold">{ready.length} detected · Check each cut and size</p>}
+        {!!ready.length && <p className="font-bold">{ready.length} {t("detected · Check each cut and size")}</p>}
         {ready.map((p,i)=><section key={p.sku} className="space-y-2 rounded-2xl border bg-white p-3">
           <Preview photo={p.file}/>
-          <p className="text-sm text-amber-900">{garmentHints(p.file)?.warning}</p>
-          <label className="block">Name<input className={field} maxLength={120} value={p.name} onChange={e=>patch(i,{name:e.target.value})}/></label>
+          <p className="text-sm text-amber-900">{t(garmentHints(p.file)?.warning || "")}</p>
+          <label className="block">{t("Name")}<input className={field} maxLength={120} value={p.name} onChange={e=>patch(i,{name:e.target.value})}/></label>
           <div className="grid grid-cols-2 gap-2">
-            <label>Color<input className={field} maxLength={50} value={p.color} onChange={e=>patch(i,{color:e.target.value})}/></label>
-            <label>Size<select className={field} value={p.size} onChange={e=>patch(i,{size:e.target.value,source:e.target.value?"Manual":""})}>
-              <option value="">Pick size</option>{sizes.map(s=><option key={s}>{s}</option>)}
+            <label>{t("Color")}<input className={field} maxLength={50} value={p.color} onChange={e=>patch(i,{color:e.target.value})}/></label>
+            <label>{t("Size")}<select className={field} value={p.size} onChange={e=>patch(i,{size:e.target.value,source:e.target.value?"Manual":""})}>
+              <option value="">{t("Pick size")}</option>{sizes.map(s=><option key={s}>{s}</option>)}
             </select></label>
           </div>
-          <div className="flex justify-between text-sm"><span>{p.fit ? "Chest "+p.fit.width.toFixed(1)+" cm · Length "+p.fit.length.toFixed(1)+" cm · "+(p.source || p.fit.size || "Check size") : p.source || (width?"Check fit manually":"Set photo scale")}</span>
-          <button className="underline" onClick={()=>setPieces(old=>old.filter(x=>x.sku!==p.sku))}>Exclude</button></div>
+          <div className="flex justify-between text-sm"><span>{p.fit ? t("Chest ")+p.fit.width.toFixed(1)+t(" cm · Length ")+p.fit.length.toFixed(1)+t(" cm · ")+t(p.source || p.fit.size || "Check size") : t(p.source || (width?"Check fit manually":"Set photo scale"))}</span>
+          <button className="underline" onClick={()=>setPieces(old=>old.filter(x=>x.sku!==p.sku))}>{t("Exclude")}</button></div>
         </section>)}
       </fieldset>
-      {busy && <p role="status">{busy}</p>}
-      {error && <p role="alert">{error} <Link className="underline" href="/inventory">View stock</Link></p>}
+      {busy && <p role="status">{t(busy)}</p>}
+      {error && <p role="alert">{t(error)} <Link className="underline" href="/inventory">{t("View stock")}</Link></p>}
       {!!ready.length && <button className={action} disabled={!valid||!!busy} onClick={publish}>
-        {locked?"Retry publication":"Publish "+ready.length+" · EGP "+(Number(price)||0).toFixed(2)+" each"}
+        {locked?t("Retry publication"):t("Publish ")+ready.length+t(" · EGP ")+(Number(price)||0).toFixed(2)+t(" each")}
       </button>}
     </>}
-    <button className="py-3 font-bold text-teal-900" disabled={!!busy} onClick={close}>Back to intake</button>
+    <button className="py-3 font-bold text-teal-900" disabled={!!busy} onClick={close}>{t("Back to intake")}</button>
   </main>;
 }

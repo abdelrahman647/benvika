@@ -1,5 +1,6 @@
 "use client";
 
+import { useText } from "../mobile/language";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { openLayer, saveLayer } from "./localCutout";
 
@@ -26,6 +27,7 @@ function paint(ctx:CanvasRenderingContext2D, pattern:CanvasPattern, stroke:Strok
 export default function TouchUp({file, close, apply}: {
   file:File; close:()=>void; apply:(result:File)=>void;
 }) {
+  const t = useText();
   const dialog=useRef<HTMLDialogElement>(null);
   const canvas=useRef<HTMLCanvasElement>(null);
   const original=useRef<File>();
@@ -95,28 +97,28 @@ export default function TouchUp({file, close, apply}: {
   }
 
   const button="rounded-xl border px-3 py-3 aria-pressed:bg-teal-900 aria-pressed:text-white disabled:opacity-50";
-  return <dialog ref={dialog} aria-label="Clean up cutout" onCancel={e=>{e.preventDefault(); if(!saving) close();}}
+  return <dialog ref={dialog} aria-label={t("Clean up cutout")} onCancel={e=>{e.preventDefault(); if(!saving) close();}}
     className="m-auto w-[96vw] max-w-lg rounded-2xl p-4 text-stone-900 backdrop:bg-black/60">
-    <h2 className="text-lg font-bold">Clean up cutout</h2>
-    <p className="my-2 font-normal">{restore ? "Brush over missing fabric to bring it back." : "Brush away shadows, hangers or extra objects."}</p>
+    <h2 className="text-lg font-bold">{t("Clean up cutout")}</h2>
+    <p className="my-2 font-normal">{restore ? t("Brush over missing fabric to bring it back.") : t("Brush away shadows, hangers or extra objects.")}</p>
     <canvas ref={canvas} onPointerDown={e=>draw(e,true)} onPointerMove={e=>draw(e,false)}
       onLostPointerCapture={()=>{active.current=undefined;}}
       className="mx-auto max-h-[49dvh] max-w-full touch-none rounded-lg bg-white ring-1 ring-stone-200" />
-    {error && <p role="alert" className="my-2 text-red-800">{error}</p>}
+    {error && <p role="alert" className="my-2 text-red-800">{t(error)}</p>}
     <fieldset className="mt-3 space-y-3" disabled={!ready || saving}>
       <div className="grid grid-cols-3 gap-2">
-        <button type="button" className={button} aria-pressed={!restore} onClick={()=>setRestore(false)}>Erase</button>
-        <button type="button" className={button} aria-pressed={restore} onClick={()=>setRestore(true)}>Restore</button>
-        <button type="button" className={button} disabled={!count} onClick={undo}>Undo</button>
+        <button type="button" className={button} aria-pressed={!restore} onClick={()=>setRestore(false)}>{t("Erase")}</button>
+        <button type="button" className={button} aria-pressed={restore} onClick={()=>setRestore(true)}>{t("Restore")}</button>
+        <button type="button" className={button} disabled={!count} onClick={undo}>{t("Undo")}</button>
       </div>
-      <label className="flex items-center gap-3">Brush
+      <label className="flex items-center gap-3">{t("Brush")}
         <input type="range" min="3" max="60" value={size} onChange={e=>setSize(Number(e.target.value))} className="h-9 min-w-0 flex-1 accent-teal-800" />
         {size} px
       </label>
     </fieldset>
     <div className="grid grid-cols-2 gap-2">
-      <button type="button" className={button} disabled={saving} onClick={close}>Cancel</button>
-      <button type="button" className={button+" bg-teal-950 text-white"} disabled={!count || saving} onClick={save}>Apply changes</button>
+      <button type="button" className={button} disabled={saving} onClick={close}>{t("Cancel")}</button>
+      <button type="button" className={button+" bg-teal-950 text-white"} disabled={!count || saving} onClick={save}>{t("Apply changes")}</button>
     </div>
   </dialog>;
 }

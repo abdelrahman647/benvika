@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 export default function LabelLayout({ children }: { children: ReactNode }) {
   return <>
     {children}
-    <style>{`
+    {/* Keep CSS child combinators literal in the static HTML. */}
+    <style dangerouslySetInnerHTML={{ __html: `
 
       #print-area {
         display: block;
@@ -43,6 +44,6 @@ export default function LabelLayout({ children }: { children: ReactNode }) {
         #print-area { margin: 0; }
         body #print-area .label-card { border: 0; width: 59.5mm !important; height: 39.5mm !important; }
       }
-    `}</style>
+    ` }} />
   </>;
 }

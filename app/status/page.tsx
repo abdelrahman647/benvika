@@ -1,5 +1,6 @@
 "use client";
 
+import { useText, LanguageSwitch } from "../mobile/language";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -96,6 +97,7 @@ async function diagnose() {
 }
 
 export default function StatusPage() {
+  const t = useText();
   const [results, setResults] = useState<Result[]>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -107,30 +109,31 @@ export default function StatusPage() {
   const failures = results?.filter(row => !row.ok).length;
   return (
     <section className="mx-auto max-w-2xl space-y-6 text-stone-900">
+      <LanguageSwitch />
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-teal-950 p-6 text-white">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-teal-200">WekalaOS / System status</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-teal-200">{t("WekalaOS / System status")}</p>
           <h1 aria-live="polite" className="mt-2 text-3xl font-bold">
-            {!results ? "Checking systems…" : failures === 1 ? "1 check failing" : failures ? failures + " checks failing" : "All systems OK"}
+            {!results ? t("Checking systems…") : failures === 1 ? t("1 check failing") : failures ? failures + t(" checks failing") : t("All systems OK")}
           </h1>
         </div>
         <button disabled={!results} onClick={() => { setResults(undefined); setAttempt(n => n + 1); }}
-          className="rounded-lg bg-lime-300 px-4 py-3 font-bold text-teal-950 disabled:opacity-50">Run again</button>
+          className="rounded-lg bg-lime-300 px-4 py-3 font-bold text-teal-950 disabled:opacity-50">{t("Run again")}</button>
       </header>
       <ul className="divide-y rounded-2xl border bg-white">
         {labels.map((label, i) => {
           const row = results?.[i];
           return <li key={label} className="flex items-center gap-4 p-5">
-            <span aria-label={!row ? "Checking" : row.ok ? "Passed" : "Failed"} role="img">{!row ? "…" : row.ok ? "✅" : "❌"}</span>
+            <span aria-label={t(!row ? "Checking" : row.ok ? "Passed" : "Failed")} role="img">{!row ? "…" : row.ok ? "✅" : "❌"}</span>
             <div className="min-w-0">
-              <h2 className="font-semibold">{label}</h2>
-              <p className={row && !row.ok ? "break-words text-red-700" : "break-words text-stone-600"}>{row?.message ?? "Checking…"}</p>
+              <h2 className="font-semibold">{t(label)}</h2>
+              <p className={row && !row.ok ? "break-words text-red-700" : "break-words text-stone-600"}>{t(row?.message ?? "Checking…")}</p>
             </div>
           </li>;
         })}
       </ul>
       <nav className="flex flex-wrap gap-6 font-semibold text-teal-800 underline">
-        <Link href="/intake">Staff sign-in / Intake</Link><Link href="/pos">Checkout</Link><Link href="/dashboard">Dashboard</Link>
+        <Link href="/intake">{t("Staff sign-in / Intake")}</Link><Link href="/pos">{t("Checkout")}</Link><Link href="/dashboard">{t("Dashboard")}</Link>
       </nav>
     </section>
   );

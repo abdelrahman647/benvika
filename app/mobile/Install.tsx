@@ -1,10 +1,12 @@
 "use client";
 
+import { useText } from "../mobile/language";
 import { useEffect, useState } from "react";
 
 type InstallEvent = Event & { prompt: () => Promise<unknown> };
 
 export default function Install() {
+  const t = useText();
   const [install, setInstall] = useState<InstallEvent>();
   const [native, setNative] = useState(false);
   useEffect(() => {
@@ -26,14 +28,14 @@ export default function Install() {
     {install ? <button className="w-full rounded-xl bg-lime-300 p-3 font-bold" onClick={async () => {
       setInstall(undefined);
       await install.prompt().catch(() => {});
-    }}>Install WekalaOS</button> :
+    }}>{t("Install WekalaOS")}</button> :
       <details>
-        <summary className="cursor-pointer py-3 font-bold">Add WekalaOS to your home screen</summary>
-        <p className="mb-2">Open this HTTPS page directly in your browser. On iPhone, use Safari → Share → Add to Home Screen and enable Open as Web App. On Android, use Chrome → ⋮ → Add to Home screen → Install.</p>
-        <p>Internet is required for inventory and sales.</p>
+        <summary className="cursor-pointer py-3 font-bold">{t("Add WekalaOS to your home screen")}</summary>
+        <p className="mb-2">{t("Open this HTTPS page directly in your browser. On iPhone, use Safari → Share → Add to Home Screen and enable Open as Web App. On Android, use Chrome → ⋮ → Add to Home screen → Install.")}</p>
+        <p>{t("Internet is required for inventory and sales.")}</p>
       </details>}
     <p className="pb-2 text-center">
-      <a href="/download/WekalaOS.apk" download className="font-bold underline">Download Android APK</a>
+      <a href="/download/WekalaOS.apk" download className="font-bold underline">{t("Download Android APK")}</a>
     </p>
   </div>;
 }

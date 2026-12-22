@@ -1,5 +1,6 @@
 "use client";
 
+import { useText } from "../mobile/language";
 import FitCheck from "../intake/FitCheck";
 import Camera from "./Camera";
 import StaffGate from "@/app/intake/StaffGate";
@@ -21,6 +22,7 @@ export default function Page() {
 }
 
 function POS() {
+  const t = useText();
   const scanner = useRef<HTMLInputElement>(null);
   const pending = useRef(false);
   const [sku, setSku] = useState("");
@@ -119,26 +121,26 @@ function POS() {
           if (e.key === "Enter" && e.repeat) e.preventDefault();
           if (e.key === "Escape" && !busy) { reset(); setMessage(""); }
         }}>
-          <h1 className="font-bold tracking-widest text-teal-800">WEKALA / CHECKOUT</h1>
-          {!item && <a className="block rounded-xl bg-teal-950 p-4 text-center font-bold text-white" href="/inventory/">Choose from stock</a>}
+          <h1 className="font-bold tracking-widest text-teal-800">{t("WEKALA / CHECKOUT")}</h1>
+          {!item && <a className="block rounded-xl bg-teal-950 p-4 text-center font-bold text-white" href="/inventory/">{t("Choose from stock")}</a>}
           {!item && !busy && <Camera onScan={code => void checkout(code, true)} />}
-          <label className="block text-xl font-semibold">Scan or enter SKU
+          <label className="block text-xl font-semibold">{t("Scan or enter SKU")}
             <input autoComplete="off" ref={scanner} value={sku} readOnly={busy}
               onChange={e => { setSku(e.target.value); setItem(null); setMessage(""); }}
               className="mt-2 w-full rounded-2xl border bg-white p-4 font-mono text-2xl sm:text-4xl uppercase focus:outline-4 focus:outline-teal-700" />
           </label>
-          <p role="status" className={`text-3xl font-bold ${message === "Sold" ? "text-green-700" : "text-red-700"}`}>{message}</p>
+          <p role="status" className={`text-3xl font-bold ${message === "Sold" ? "text-green-700" : "text-red-700"}`}>{t(message)}</p>
           {item && <article className="space-y-3 rounded-2xl bg-white p-6 text-xl">
             {item.image_url && <Image unoptimized src={item.image_url} alt={item.name} width={480} height={320} className="h-36 sm:h-64 w-full object-contain" />}
             <p className="text-teal-800">{item.sellers?.name}</p>
             <h2 className="text-3xl font-bold">{item.name}</h2>
-            <p>Size {item.size} · {item.color}</p>
+            <p>{t("Size")} {item.size} · {item.color}</p>
             <FitCheck key={item.sku} tag={item.size} />
-            <p className="text-4xl font-bold">{money.format(item.price)}</p>
+            <p className="text-4xl font-bold">{t(money.format(item.price))}</p>
           </article>}
           {item && (ledger ? (
             <fieldset disabled={busy}>
-              <legend className="mb-2 text-lg font-semibold">Payment method</legend>
+              <legend className="mb-2 text-lg font-semibold">{t("Payment method")}</legend>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {Object.entries(payments).map(([method, label]) => (
                   <button key={method} type="button" aria-pressed={payment === method}
@@ -147,27 +149,27 @@ function POS() {
                       setPayment(method as PaymentMethod);
                       sessionStorage.setItem("wekala.payment", method);
                       if (window.matchMedia("(pointer: fine)").matches) scanner.current?.focus();
-                    }}>{label}</button>
+                    }}>{t(label)}</button>
                 ))}
               </div>
             </fieldset>
-          ) : <p role="note">{ledger === null ? "Checking payment options…" : "Cash only · Sales ledger unavailable. Check the dashboard before relying on reports."}</p>)}
+          ) : <p role="note">{ledger === null ? t("Checking payment options…") : t("Cash only · Sales ledger unavailable. Check the dashboard before relying on reports.")}</p>)}
           <button disabled={busy || !sku.trim() || (!!item && ledger === null)} className="w-full rounded-2xl bg-teal-900 p-5 text-3xl font-bold text-white disabled:opacity-50">
-            {busy ? "Working…" : item ? "Sell" : "Find item"}
+            {busy ? t("Working…") : item ? t("Sell") : t("Find item")}
           </button>
-          {item && <button type="button" disabled={busy} className="w-full rounded-xl border bg-white p-3 font-semibold" onClick={reset}>Cancel checkout</button>}
-          <p className="hidden text-lg md:block">{item ? "Enter to confirm sale · Esc to cancel" : "Press Enter to look up an item"}</p>
+          {item && <button type="button" disabled={busy} className="w-full rounded-xl border bg-white p-3 font-semibold" onClick={reset}>{t("Cancel checkout")}</button>}
+          <p className="hidden text-lg md:block">{item ? t("Enter to confirm sale · Esc to cancel") : t("Press Enter to look up an item")}</p>
         </form>
         <aside className="self-start rounded-2xl bg-white p-6">
-          <div className="rounded-xl bg-teal-950 p-5 text-white">Session total
-            <p className="mt-2 text-4xl font-bold text-lime-300">{money.format(totalCents / 100)}</p>
+          <div className="rounded-xl bg-teal-950 p-5 text-white">{t("Session total")}
+            <p className="mt-2 text-4xl font-bold text-lime-300">{t(money.format(totalCents / 100))}</p>
           </div>
-          <h2 className="my-5 text-xl font-bold">Last 10 sales</h2>
-          {!sales.length && <p>No sales yet</p>}
+          <h2 className="my-5 text-xl font-bold">{t("Last 10 sales")}</h2>
+          {!sales.length && <p>{t("No sales yet")}</p>}
           <ol className="divide-y divide-stone-200">
             {sales.map(sale => <li key={sale.sku} className="flex justify-between gap-3 py-3">
               <div>{sale.name}<p className="font-mono text-stone-600">{sale.sku}</p></div>
-              <strong>{money.format(sale.price)}</strong>
+              <strong>{t(money.format(sale.price))}</strong>
             </li>)}
           </ol>
         </aside>

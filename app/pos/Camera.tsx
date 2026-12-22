@@ -1,9 +1,11 @@
 "use client";
 
+import { useText } from "../mobile/language";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/app/mobile/Navigation";
 
 export default function Camera({ onScan }: { onScan: (sku: string) => void }) {
+  const t = useText();
   const video = useRef<HTMLVideoElement>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
@@ -54,7 +56,7 @@ export default function Camera({ onScan }: { onScan: (sku: string) => void }) {
   return <div className="space-y-2">
     {open && <>
       <video ref={video} muted playsInline autoPlay className="aspect-video w-full rounded-xl bg-black object-contain" />
-      <p role="status">Center the barcode horizontally in the camera.</p>
+      <p role="status">{t("Center the barcode horizontally in the camera.")}</p>
     </>}
     <button type="button" className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-950 p-3 font-bold text-white"
       onClick={() => {
@@ -62,8 +64,8 @@ export default function Camera({ onScan }: { onScan: (sku: string) => void }) {
         setError("");
         setOpen(!open);
       }}>
-      <Icon name="Checkout" />{open ? "Close camera" : "Scan barcode"}
+      <Icon name="Checkout" />{open ? t("Close camera") : t("Scan barcode")}
     </button>
-    {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+    {error && <p role="alert" className="text-sm text-red-800">{t(error)}</p>}
   </div>;
 }

@@ -1,5 +1,7 @@
 {
-  "name": "WekalaOS Staff",
+  "lang": "ar",
+  "dir": "rtl",
+  "name": "وكالة للموظفين",
   "short_name": "WekalaOS",
   "id": "/mobile",
   "start_url": "/mobile",
@@ -12,7 +14,7 @@
     {"src": "/mobile/512.png", "sizes": "512x512", "type": "image/png"}
   ],
   "shortcuts": [
-    {"name": "Checkout", "url": "/pos"},
-    {"name": "Add an item", "url": "/intake"}
+    {"name": "البيع", "url": "/pos"},
+    {"name": "إضافة قطعة", "url": "/intake"}
   ]
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useText } from "../mobile/language";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
@@ -9,6 +10,7 @@ import type { ItemWithSeller } from "./types";
 import { canPrint, barcodeOptions, detectPriceChange, shouldBlockPrint } from "./labelUtils";
 
 function BarcodeLabel({ item }: { item: ItemWithSeller }) {
+  const t = useText();
   const svgRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
@@ -23,8 +25,8 @@ function BarcodeLabel({ item }: { item: ItemWithSeller }) {
         <div className="text-[10px] leading-tight">
           <p className="font-bold text-teal-900">{item.seller_name}</p>
           <p className="truncate text-xs font-semibold">{item.name}</p>
-          <p className="text-[10px]">Size: {item.size} · Color: {item.color}</p>
-          <p className="text-[10px] font-bold">{item.price.toFixed(2)} EGP</p>
+          <p className="text-[10px]">{t("Size:")} {item.size} {t("· Color:")} {item.color}</p>
+          <p className="text-[10px] font-bold">{item.price.toFixed(2)} {t("EGP")}</p>
         </div>
         <div>
           <svg ref={svgRef} />
@@ -49,6 +51,7 @@ async function lookup(sku: string, signal: AbortSignal) {
 }
 
 function LabelsContent({ initial }: { initial: string }) {
+  const t = useText();
   const [query, setQuery] = useState(initial);
   const [item, setItem] = useState<ItemWithSeller | null>(null);
   const [error, setError] = useState("");
@@ -103,8 +106,8 @@ function LabelsContent({ initial }: { initial: string }) {
 
   return <>
     <section className="mx-auto max-w-lg space-y-4 px-4 pt-6">
-      <h1 className="text-3xl font-bold text-teal-950">Barcode labels</h1>
-      <label className="block font-semibold">Search SKU
+      <h1 className="text-3xl font-bold text-teal-950">{t("Barcode labels")}</h1>
+      <label className="block font-semibold">{t("Search SKU")}
         <input type="search" autoComplete="off" autoCapitalize="characters" value={query}
           onChange={event => {
             request.current?.abort();
@@ -113,20 +116,20 @@ function LabelsContent({ initial }: { initial: string }) {
             setVerifying(false);
             setNotice("");
             setError("");
-          }} placeholder="Enter SKU…" className="mt-2 block w-full rounded-xl border px-4 py-3 font-mono uppercase" />
+          }} placeholder={t("Enter SKU…")} className="mt-2 block w-full rounded-xl border px-4 py-3 font-mono uppercase" />
       </label>
-      {error ? <p role="alert" className="text-red-800">{error} <button className="underline"
-        onClick={() => { setError(""); setRetry(n => n+1); }}>Retry</button></p>
-        : query.trim() && !item ? <p role="status">Finding item…</p> : null}
+      {error ? <p role="alert" className="text-red-800">{t(error)} <button className="underline"
+        onClick={() => { setError(""); setRetry(n => n+1); }}>{t("Retry")}</button></p>
+        : query.trim() && !item ? <p role="status">{t("Finding item…")}</p> : null}
     </section>
     {item && <>
       <div id="print-area"><BarcodeLabel item={item} /></div>
       <div className="mx-auto max-w-lg space-y-3 px-4 text-center">
-        {notice && <p role="status" className="rounded-xl bg-amber-50 p-3 text-amber-900">{notice}</p>}
+        {notice && <p role="status" className="rounded-xl bg-amber-50 p-3 text-amber-900">{t(notice)}</p>}
         <button disabled={verifying} onClick={print} className="w-full rounded-xl bg-teal-950 p-4 font-bold text-white">
-          {verifying ? "Verifying…" : "Print label"}
+          {verifying ? t("Verifying…") : t("Print label")}
         </button>
-        <p className="text-sm text-stone-600">60 × 40 mm · Code 128</p>
+        <p className="text-sm text-stone-600">{t("60 × 40 mm · Code 128")}</p>
       </div>
     </>}
   </>;

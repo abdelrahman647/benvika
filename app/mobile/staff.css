@@ -13,3 +13,12 @@
   body:has(.staff-shell) :is(button,input,select,a) { scroll-margin-bottom: 100px; }
   body:has(.staff-shell) main.min-h-dvh { min-height: calc(100dvh - 150px); }
 }
+
+html[lang="ar"] body:has(.staff-shell) {
+  font-family: Tahoma, Arial, sans-serif;
+  letter-spacing: normal;
+}
+html[lang="ar"] :is(input[type=email], input[inputmode=decimal], .font-mono) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}

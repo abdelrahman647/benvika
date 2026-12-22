@@ -1,5 +1,6 @@
 "use client";
 
+import { useText } from "../mobile/language";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -16,7 +17,7 @@ const paths = {
 };
 
 export function Icon({ name }: { name: keyof typeof paths }) {
-  return <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  return <svg className={name === "Next" ? "rtl:-scale-x-100" : ""} width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={paths[name]} />
   </svg>;
@@ -26,12 +27,13 @@ const tabs = [["Home","/mobile"],["Stock","/inventory"],["Add","/intake"],
   ["Checkout","/pos"],["Sales","/dashboard"]] as const;
 
 export default function Navigation() {
+  const t = useText();
   const path = usePathname().replace(/\/$/, "");
-  return <nav aria-label="Mobile staff" className="staff-tabs fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-white md:hidden print:hidden">
+  return <nav aria-label={t("Mobile staff")} className="staff-tabs fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-white md:hidden print:hidden">
     {tabs.map(([name, href]) => <Link key={name} href={href} aria-current={path === href ? "page" : undefined}
       className="flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold text-stone-500 aria-[current=page]:bg-teal-50 aria-[current=page]:text-teal-900">
       <span className={name === "Add" ? "rounded-xl bg-lime-300 px-3 text-teal-950" : ""}><Icon name={name} /></span>
-      {name}
+      {t(name)}
     </Link>)}
   </nav>;
 }
