@@ -4,7 +4,7 @@ import { useText, decimal } from "../mobile/language";
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState, type FormEvent } from "react";
-import StaffGate from "@/app/intake/StaffGate";
+import StaffGate, { useShop } from "@/app/intake/StaffGate";
 import { supabase } from "@/lib/supabase";
 import type { Item } from "@/lib/types";
 import { details, sizes } from "./details";
@@ -21,6 +21,7 @@ export default function Page() {
 }
 
 function Inventory() {
+  const shop = useShop();
   const t = useText();
   const [rows, setRows] = useState<Stock[]>([]);
   const [count, setCount] = useState(0);
@@ -40,6 +41,7 @@ function Inventory() {
     const timer = setTimeout(async () => {
       let request = supabase.from("items").select("*,sellers(name)", { count: "exact" })
         .eq("status", "available").order("created_at", { ascending: false }).order("sku");
+      if (shop) request=request.eq("seller_id",shop);
       // Only interpolate literal letters, numbers, spaces and hyphens into PostgREST filters.
       const term = query.replace(filterPunctuation, " ").trim();
       if (term) request = request.or(`sku.ilike.*${term}*,name.ilike.*${term}*`);
@@ -56,7 +58,7 @@ function Inventory() {
       setLoading(false);
     }, 200);
     return () => { clearTimeout(timer); abort.abort(); };
-  }, [query, page, revision]);
+  }, [query, page, revision, shop]);
 
   function refresh() {
     setEditing(null);
@@ -128,8 +130,8 @@ function Inventory() {
             <p className="text-sm text-stone-600">{row.sellers?.name} · {row.size} · {row.color}</p>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <strong>{t("EGP")} {Number(row.price).toFixed(2)}</strong>
-              <a className="rounded-xl bg-teal-950 px-4 py-3 font-bold text-white" href={`/pos/?stock=${encodeURIComponent(row.sku)}`}>{t("Checkout")}</a>
-              <Link className="hidden lg:block" aria-label={`${t("Barcode")} ${row.sku}`} href={`/labels?sku=${encodeURIComponent(row.sku)}`}>{t("Barcode")}</Link>
+              {!shop && <><a className="rounded-xl bg-teal-950 px-4 py-3 font-bold text-white" href={`/pos/?stock=${encodeURIComponent(row.sku)}`}>{t("Checkout")}</a>
+              <Link className="hidden lg:block" aria-label={`${t("Barcode")} ${row.sku}`} href={`/labels?sku=${encodeURIComponent(row.sku)}`}>{t("Barcode")}</Link></>}
               {row.inventory_version !== undefined && <button className={button} aria-label={`${t("Edit")} ${row.sku}`}
                 onClick={() => { setNotice(""); setEditing(row); }}>{t("Edit")}</button>}
             </div>

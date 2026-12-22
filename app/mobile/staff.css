@@ -6,7 +6,7 @@
     min-height: 100dvh;
     overflow-wrap: anywhere;
   }
-  .staff-shell { padding-top: calc(8px + env(safe-area-inset-top)); }
+  body:has(.staff-shell) > main { padding-top: env(safe-area-inset-top); }
   .staff-tabs { padding-bottom: env(safe-area-inset-bottom); }
   body:has(.staff-shell) :is(input,select) { font-size: max(1rem, 16px); min-width: 0; }
   body:has(.staff-shell) button { min-height: 44px; }

@@ -26,7 +26,7 @@ write("next.config.js", 'module.exports = { output: "export", trailingSlash: tru
 write("app/layout.tsx", `import "./globals.css";
 export { metadata, viewport } from "./mobile/layout";
 export default function StaffLayout({children}: {children: React.ReactNode}) {
-  return <html lang="ar" dir="rtl"><body><main className="mx-auto max-w-7xl">{children}</main></body></html>;
+  return <html lang="en" dir="ltr"><body><main className="mx-auto max-w-7xl">{children}</main></body></html>;
 }`);
 write("app/page.tsx", 'import Mobile from "./mobile/page"; export default function Start() { return <Mobile />; }');
 execFileSync(process.execPath, [resolve("node_modules/next/dist/bin/next"), "build"], { cwd: dir, stdio: "inherit" });

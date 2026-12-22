@@ -1,3 +1,4 @@
+import { useText } from "../mobile/language";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
@@ -29,12 +30,13 @@ export async function cameraJpeg(file: File, collection = false) {
 }
 
 export function Preview({ photo, small = false }: { photo: File; small?: boolean }) {
+  const t = useText();
   const [url, setUrl] = useState("");
   useEffect(() => {
     const src = URL.createObjectURL(photo);
     setUrl(src);
     return () => URL.revokeObjectURL(src);
   }, [photo]);
-  return url ? <Image unoptimized src={url} width={360} height={240} alt={small ? "" : "Photo to publish"}
+  return url ? <Image unoptimized src={url} width={360} height={240} alt={small ? "" : t("Photo to publish")}
     className={small ? "h-16 w-full object-contain" : "h-56 w-full rounded-xl bg-white object-contain"} /> : null;
 }

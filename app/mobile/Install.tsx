@@ -8,9 +8,13 @@ type InstallEvent = Event & { prompt: () => Promise<unknown> };
 export default function Install() {
   const t = useText();
   const [install, setInstall] = useState<InstallEvent>();
-  const [native, setNative] = useState(false);
+  const [ios,setIos] = useState(false);
+  const [native, setNative] = useState(true);
   useEffect(() => {
-    if (navigator.userAgent.includes("WekalaAndroid/")) { setNative(true); return; }
+    if (navigator.userAgent.includes("WekalaAndroid/") || process.env.NEXT_PUBLIC_PACKAGED_APP === "1") return;
+    if ((navigator as Navigator & {standalone?:boolean}).standalone || matchMedia("(display-mode: standalone)").matches) return;
+    setIos(/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1));
+    setNative(false);
     function ready(event: Event) {
       event.preventDefault();
       setInstall(event as InstallEvent);
@@ -24,6 +28,15 @@ export default function Install() {
     };
   }, []);
   if (native) return null;
+  if (ios) return <details className="mx-auto max-w-xl rounded-xl bg-teal-50 px-5 py-3 text-sm text-teal-950 print:hidden">
+    <summary className="cursor-pointer py-2 font-bold">{t("Install on iPhone")}</summary>
+    <ol className="list-decimal space-y-2 ps-5">
+      <li>{t("Open this page in Safari and tap Share.")}</li>
+      <li>{t("Choose Add to Home Screen.")}</li>
+      <li>{t("Enable Open as Web App if shown, then tap Add.")}</li>
+    </ol>
+    <p className="mt-2">{t("Open WekalaOS from your Home Screen to use it in Arabic.")}</p>
+  </details>;
   return <div className="mx-auto max-w-xl px-4 pt-3 text-sm text-teal-900 [@media(display-mode:standalone)]:hidden print:hidden">
     {install ? <button className="w-full rounded-xl bg-lime-300 p-3 font-bold" onClick={async () => {
       setInstall(undefined);

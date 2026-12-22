@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Install from "./Install";
 import AutoUpdate from "./AutoUpdate";
-import StaffGate from "@/app/intake/StaffGate";
+import StaffGate, { useShop } from "@/app/intake/StaffGate";
 import { cairoDay, money, totals, type Day } from "@/app/dashboard/report";
 import { supabase } from "@/lib/supabase";
 import { Icon } from "./Navigation";
@@ -15,6 +15,18 @@ export default function Mobile() {
 }
 
 function Home() {
+  const t=useText();
+  const shop=useShop();
+  if(!shop) return <StaffHome/>;
+  return <div className="mx-auto max-w-xl space-y-4 px-4 py-6 text-teal-950">
+    <AutoUpdate/>
+    <h1 className="text-3xl font-bold">{t("My shop")}</h1>
+    <Link className="flex gap-4 rounded-2xl bg-lime-300 p-6 font-bold" href="/intake"><Icon name="Add"/>{t("Add an item")}</Link>
+    <Link className="flex gap-4 rounded-2xl bg-teal-100 p-6 font-bold" href="/inventory"><Icon name="Stock"/>{t("Inventory")}</Link>
+  </div>;
+}
+
+function StaffHome() {
   const t = useText();
   const lang = useLanguage();
   const [summary, setSummary] = useState<{ revenue: number; count: number; stock: number }>();

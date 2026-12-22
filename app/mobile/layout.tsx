@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 
 export const metadata: Metadata = {
-  title: "وكالة للموظفين",
+  title: "WekalaOS",
   manifest: "/mobile/app.webmanifest",
   appleWebApp: { capable: true, title: "WekalaOS" },
   icons: { apple: "/mobile/180.png", icon: "/mobile/192.png" },

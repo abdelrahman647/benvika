@@ -1,4 +1,5 @@
 # WekalaOS Live
+For the accounts release, follow [ACCOUNTS.md](./ACCOUNTS.md) first. Use the full staged Pages folder including the worker. Older static packages lack the account endpoint.
 
 ## Activate once on the owner's Windows PC
 

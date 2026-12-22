@@ -13,6 +13,7 @@ if (!url?.startsWith("https://") || !key?.startsWith("sb_publishable_")) {
   throw new Error("APK build requires the Supabase HTTPS URL and a publishable key in .env.local.");
 }
 
+process.env.NEXT_PUBLIC_PACKAGED_APP = "1";
 const src = resolve("apk-web-src");
 rmSync(src, { recursive: true, force: true });
 mkdirSync(src, { recursive: true });

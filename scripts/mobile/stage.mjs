@@ -23,3 +23,22 @@ cpSync(out,"build/pages",{recursive:true});
 mkdirSync("build/pages/download",{recursive:true});
 writeFileSync("build/pages/download/WekalaOS.apk",apk);
 console.log("Pages upload ready in build/pages");
+
+// Pages advanced mode. Only /api/accounts invokes the worker. The admin key
+// must come from the Pages runtime secret binding, never the exported bundle.
+const nextEnv = (await import("@next/env")).default;
+nextEnv.loadEnvConfig(process.cwd());
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || !key?.startsWith("sb_publishable_"))
+  throw Error("Invalid public Supabase configuration");
+const server = readFileSync(new URL("./accounts.mjs",import.meta.url),"utf8");
+writeFileSync("build/pages/_worker.js", server + `
+export default {
+  fetch(request,env) {
+    if (new URL(request.url).pathname !== "/api/accounts") return env.ASSETS.fetch(request);
+    return provision(request,${JSON.stringify(url)},${JSON.stringify(key)},env.WEKALA_AUTH_SECRET);
+  }
+};
+`);
+writeFileSync("build/pages/_routes.json",JSON.stringify({version:1,include:["/api/accounts"],exclude:[]}));

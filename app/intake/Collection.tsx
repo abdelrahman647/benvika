@@ -1,4 +1,5 @@
 import { useText, decimal } from "../mobile/language";
+import { useShop } from "./StaffGate";
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
 import {generateSku} from "@/lib/sku";
@@ -16,6 +17,7 @@ const action="block w-full rounded-xl bg-teal-950 p-4 text-center font-bold text
 
 export default function Collection({seller,close}:{seller:Seller;close:()=>void}){
   const t = useText();
+  const shop = useShop();
   const [pieces,setPieces]=useState<Piece[]>([]);
   const [price,setPrice]=useState("");
   const [original,setOriginal]=useState<File>();
@@ -42,8 +44,8 @@ export default function Collection({seller,close}:{seller:Seller;close:()=>void}
       const crops=await localCutout(image,request.signal);
       const rows:Piece[]=[];
       for(const {file:crop,color} of crops){
-        rows.push({file:crop,color,size:"",source:"",sku:generateSku(seller.slug),
-          name:[color,garmentHints(crop)?.category || "Top"].filter(Boolean).join(" ")});
+        rows.push({file:crop,color:t(color),size:"",source:"",sku:generateSku(seller.slug),
+          name:[t(color),t(garmentHints(crop)?.category || "Top")].filter(Boolean).join(" ")});
       }
       setWidth(0);
       setOriginal(image);
@@ -68,7 +70,7 @@ export default function Collection({seller,close}:{seller:Seller;close:()=>void}
       for(let i=0;i<ready.length;i++){
         const p=ready[i];
         setBusy("Uploading "+(i+1)+" of "+ready.length);
-        const path=p.sku+".jpg";
+        const path=(shop ? shop+"/" : "")+p.sku+".jpg";
         if(!p.url){
           const {error}=await bucket.upload(path,p.file,{contentType:"image/jpeg",upsert:false});
           if(error)throw Error("Photo upload failed. Check your connection and retry.");

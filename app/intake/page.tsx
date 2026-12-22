@@ -9,7 +9,7 @@ import FitCheck from "./FitCheck";
 import { sizes, normalizeTag } from "@/lib/sizeChart";
 import { swatch } from "@/lib/garmentColor";
 import Link from "next/link";
-import StaffGate from "@/app/intake/StaffGate";
+import StaffGate, { useShop } from "@/app/intake/StaffGate";
 import { cameraJpeg, Preview } from "./Photo";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { suggestedName } from "./garmentHints";
@@ -28,10 +28,11 @@ export default function Page() {
 }
 
 function Intake() {
+  const shop = useShop();
   const t = useText();
   const [sellers, setSellers] = useState<Seller[] | null>(null);
   const [batch,setBatch]=useState(false);
-  const [sellerId, setSellerId] = useState("");
+  const [sellerId, setSellerId] = useState(shop || "");
   const [scale,setScale]=useState(0);
   const [original, setOriginal] = useState<File>();
   const [pieces, setPieces] = useState<File[]>([]);
@@ -82,7 +83,7 @@ function Intake() {
   }
 
   function changeColor(value: string) {
-    if (draft.category) updateDraft({name:suggestedName(value, draft.category)});
+    if (draft.category) updateDraft({name:suggestedName(value, t(draft.category))});
     setColorText(value);
     colorRef.current = value;
     rememberEdits(photoRef.current, { color: value });
@@ -144,7 +145,7 @@ function Intake() {
       if (!supabase) throw new Error("Supabase is not configured.");
       const { data, error } = await supabase.from("sellers").select("id,name,slug").order("name");
       if (error) throw new Error(error.message);
-      if (active) setSellers(data);
+      if (active) setSellers(shop ? data.filter(s=>s.id===shop) : data);
     }
     load().catch((e) => {
       if (active) {
@@ -153,7 +154,7 @@ function Intake() {
       }
     });
     return () => { active = false; };
-  }, []);
+  }, [shop]);
 
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -172,7 +173,7 @@ function Intake() {
     try {
       const results = await localCutout(source, request.signal);
       if (request.signal.aborted) return;
-      const suggestions = new Map(results.map(p => [p.file, p.color]));
+      const suggestions = new Map(results.map(p => [p.file, t(p.color)]));
       setDetected(suggestions);
       setPieces(results.map(p => p.file));
       const recutting = source === original && pieces.length === results.length;
@@ -234,7 +235,7 @@ function Intake() {
     setBusy(true);
     setError("");
     try {
-      const sku = await submitItem({ seller, photo, name, color, size, price });
+      const sku = await submitItem({ shop, seller, photo, name, color, size, price });
       setSaved({ sku, name });
       photoRef.current = undefined;
       setDraft({name:"", price:"", category:""});
@@ -257,7 +258,7 @@ function Intake() {
       <p className="font-bold text-lime-300">{t("✓ Item added")}</p>
       <Link className="text-2xl font-bold underline" href="/inventory">{t("View stock")}</Link>
       <p className="break-all text-xl">{saved.name}</p>
-      <Link className="text-xs underline" href={`/labels?sku=${encodeURIComponent(saved.sku)}`}>{t("Print label")}</Link>
+      {!shop && <Link className="text-xs underline" href={`/labels?sku=${encodeURIComponent(saved.sku)}`}>{t("Print label")}</Link>}
       <button autoFocus className="rounded-xl bg-lime-300 p-4 font-bold text-teal-950" onClick={() => {
         selectPiece(pieces[0]);
         setSaved(undefined);
@@ -277,7 +278,7 @@ function Intake() {
         <h1 className="text-3xl font-bold">{t("Add an item")}</h1>
         <fieldset disabled={busy || !!processing} className="space-y-4 text-sm font-semibold">
           <label className="block">{t("Seller")}
-            <select required className={field} value={sellerId} onChange={e => setSellerId(e.target.value)} disabled={!sellers?.length}>
+            <select required className={field} value={sellerId} onChange={e => setSellerId(e.target.value)} disabled={!!shop || !sellers?.length}>
               <option value="">{!sellers ? t("Loading sellers…") : sellers.length ? t("Select seller") : t("No sellers available")}</option>
               {sellers?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
@@ -366,15 +367,15 @@ function Intake() {
             {categories.map(category => <button key={category} type="button"
               aria-pressed={draft.category===category}
               className="min-h-11 rounded-full border border-stone-300 bg-white px-3 text-sm aria-pressed:bg-teal-950 aria-pressed:text-white"
-              onClick={() => updateDraft({category, name:suggestedName(colorText,category)})}>
-              {hints?.category===category ? suggestedName(colorText,category) : t(category)}
+              onClick={() => updateDraft({category, name:suggestedName(colorText,t(category))})}>
+              {hints?.category===category ? suggestedName(colorText,t(category)) : t(category)}
             </button>)}
           </div>}
           <div className="grid grid-cols-2 gap-3">
             <label>{t("Color")}
               <span className="relative block">
                 <input required maxLength={50} name="color" className={field + " pr-9"} value={colorText} onChange={e => changeColor(e.target.value)} />
-                {swatch(colorText) && <span aria-hidden="true" className="absolute right-3 top-4 h-5 w-5 rounded-full border" style={{backgroundColor:swatch(colorText)}} />}
+                {swatch(colorText,t) && <span aria-hidden="true" className="absolute right-3 top-4 h-5 w-5 rounded-full border" style={{backgroundColor:swatch(colorText,t)}} />}
               </span>
               {photo && detected.get(photo) && <span className="text-xs font-normal text-teal-800">{t("Suggested ·")} {detected.get(photo)}</span>}
             </label>
@@ -386,9 +387,9 @@ function Intake() {
           {hints && hints.colors.length > 1 && <div role="group" aria-label={t("Detected colors")} className="flex flex-wrap gap-2">
             {[...hints.colors, hints.colors.join(" / ")].map(color => <button type="button" key={color}
               className="min-h-11 rounded-full border border-stone-300 bg-white px-3 text-sm aria-pressed:border-teal-800 aria-pressed:bg-teal-50"
-              aria-pressed={colorText===color} onClick={() => changeColor(color)}>
+              aria-pressed={colorText===color.split(" / ").map(t).join(" / ")} onClick={() => changeColor(color.split(" / ").map(t).join(" / "))}>
               {swatch(color) && <span className="mr-2 inline-block h-3 w-3 rounded-full border" style={{backgroundColor:swatch(color)}}/>}
-              {color}
+              {color.split(" / ").map(t).join(" / ")}
             </button>)}
           </div>}
           <div role="group" aria-label={t("Quick size choices")} className="grid grid-cols-4 gap-2">

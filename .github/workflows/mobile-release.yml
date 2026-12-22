@@ -24,6 +24,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx tsc --noEmit
+      - name: Confirm account migration and closed registration
+        run: node --input-type=module -e "import {checkAccounts} from './scripts/mobile/check-accounts.mjs'; await checkAccounts(process.env.NEXT_PUBLIC_SUPABASE_URL,process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)"
       - run: node scripts/mobile/stage.mjs
       - name: Deploy verified staff build
         env:

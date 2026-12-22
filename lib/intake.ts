@@ -5,6 +5,7 @@ import type { Seller } from "./types";
 
 export async function submitItem(input: {
   seller: Seller;
+  shop?: string | null;
   name: string;
   color: string;
   size: string;
@@ -18,13 +19,13 @@ export async function submitItem(input: {
 
   for (let attempt = 0; attempt <= 3; attempt++) {
     if (attempt) sku = generateSku(seller.slug);
-    const path = sku + ".jpg";
+    const path = (input.shop ? input.shop + "/" : "") + sku + ".jpg";
     const { error: upload } = await bucket.upload(path, image, {
       contentType: image.type, upsert: false,
     });
     if (upload) {
       if ("statusCode" in upload && String(upload.statusCode) === "409") continue;
-      throw new Error("Photo upload failed: " + upload.message);
+      throw new Error("Photo upload failed.");
     }
     const { data } = bucket.getPublicUrl(path);
     const { error } = await supabase.from("items").insert({
@@ -32,7 +33,7 @@ export async function submitItem(input: {
     });
     if (!error) return sku;
     if (error.code === "23505") continue;
-    throw new Error("Photo uploaded but item could not be saved: " + error.message);
+    throw new Error("Photo uploaded but item could not be saved.");
   }
   throw new Error("Item could not be saved after three SKU retries.");
 }

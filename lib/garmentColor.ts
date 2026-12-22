@@ -48,7 +48,7 @@ export function colorHistogram() {
   };
 }
 
-export function swatch(name: string) {
-  const key = Object.keys(shades).find(k => k.toLowerCase() === name.trim().toLowerCase());
+export function swatch(name: string, localize: (color:string)=>string = value=>value) {
+  const key = Object.keys(shades).find(k => k.toLowerCase() === name.trim().toLowerCase() || localize(k) === name.trim());
   return key ? "#" + shades[key][0].toString(16).padStart(6, "0") : undefined;
 }
