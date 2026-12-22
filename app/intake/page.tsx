@@ -1,5 +1,6 @@
 "use client";
 
+import Collection from "./Collection";
 import TouchUp from "./TouchUp";
 import SizeScanner from "@/app/size-scanner/SizeScanner";
 import FitCheck from "./FitCheck";
@@ -37,6 +38,7 @@ export default function Page() {
 
 function Intake() {
   const [sellers, setSellers] = useState<Seller[] | null>(null);
+  const [batch,setBatch]=useState(false);
   const [sellerId, setSellerId] = useState("");
   const [original, setOriginal] = useState<File>();
   const [pieces, setPieces] = useState<File[]>([]);
@@ -330,12 +332,14 @@ function Intake() {
     }
   }
 
+  const seller=sellers?.find(s=>s.id===sellerId);
+  if(batch && seller) return <Collection seller={seller} close={()=>setBatch(false)}/>;
   if (saved) return (
     <main className="grid min-h-dvh place-content-center gap-6 bg-teal-950 px-4 text-center text-white">
       <p className="font-bold text-lime-300">✓ Item added</p>
-      <h1 className="font-mono text-[min(14vw,7rem)] font-bold">{saved.sku}</h1>
+      <Link className="text-2xl font-bold underline" href="/inventory">View stock</Link>
       <p className="break-all text-xl">{saved.name}</p>
-      <Link className="rounded-xl border border-teal-600 p-3 font-bold" href={`/labels?sku=${encodeURIComponent(saved.sku)}`}>Print label</Link>
+      <Link className="text-xs underline" href={`/labels?sku=${encodeURIComponent(saved.sku)}`}>Print label</Link>
       <button autoFocus className="rounded-xl bg-lime-300 p-4 font-bold text-teal-950" onClick={() => {
         selectPiece(pieces[0]);
         setSaved(undefined);
@@ -361,6 +365,7 @@ function Intake() {
               {sellers?.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </label>
+          {!photo && <button type="button" className={button} disabled={!seller} onClick={()=>setBatch(true)}>Add collection · One price per item</button>}
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               {["Take photo", "Choose photo"].map((title, i) =>

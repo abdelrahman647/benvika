@@ -44,6 +44,10 @@ function POS() {
     }
     if (window.matchMedia("(pointer: fine)").matches) scanner.current?.focus();
     void checkLedger();
+    const selected = new URLSearchParams(window.location.search).get("stock");
+    if (selected && /^[A-Z]{3}-[A-HJ-NP-Z2-9]{6}$/.test(selected)) {
+      void checkout(selected, true);
+    }
     return () => { active = false; };
   }, []);
 
@@ -116,6 +120,7 @@ function POS() {
           if (e.key === "Escape" && !busy) { reset(); setMessage(""); }
         }}>
           <h1 className="font-bold tracking-widest text-teal-800">WEKALA / CHECKOUT</h1>
+          {!item && <a className="block rounded-xl bg-teal-950 p-4 text-center font-bold text-white" href="/inventory/">Choose from stock</a>}
           {!item && !busy && <Camera onScan={code => void checkout(code, true)} />}
           <label className="block text-xl font-semibold">Scan or enter SKU
             <input autoComplete="off" ref={scanner} value={sku} readOnly={busy}

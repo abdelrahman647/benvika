@@ -122,12 +122,12 @@ function Inventory() {
         {rows.map(row => <li key={row.sku} className="flex items-center gap-4 rounded-xl border bg-white p-4">
           {row.image_url && <Image unoptimized src={row.image_url} alt="" width={96} height={112} className="h-28 w-20 rounded-lg object-contain" />}
           <div className="min-w-0 flex-1 break-words">
-            <p className="font-mono text-xs text-teal-800">{row.sku}</p>
             <h2 className="font-bold">{row.name}</h2>
             <p className="text-sm text-stone-600">{row.sellers?.name} · {row.size} · {row.color}</p>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <strong>EGP {Number(row.price).toFixed(2)}</strong>
-              <Link className={button} aria-label={`Barcode ${row.sku}`} href={`/labels?sku=${encodeURIComponent(row.sku)}`}>Barcode</Link>
+              <a className="rounded-xl bg-teal-950 px-4 py-3 font-bold text-white" href={`/pos/?stock=${encodeURIComponent(row.sku)}`}>Checkout</a>
+              <Link className="hidden lg:block" aria-label={`Barcode ${row.sku}`} href={`/labels?sku=${encodeURIComponent(row.sku)}`}>Barcode</Link>
               {row.inventory_version !== undefined && <button className={button} aria-label={`Edit ${row.sku}`}
                 onClick={() => { setNotice(""); setEditing(row); }}>Edit</button>}
             </div>

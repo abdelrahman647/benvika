@@ -2,7 +2,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 
 // Resize before sending to storage and discard camera EXIF data.
-export async function cameraJpeg(file: File) {
+export async function cameraJpeg(file: File, collection = false) {
   if (!file.type.startsWith("image/") || file.size > 24 * 1024 * 1024) {
     throw new Error("Choose a photo smaller than 24 MB.");
   }
@@ -11,7 +11,7 @@ export async function cameraJpeg(file: File) {
   try {
     image.src = url;
     await image.decode();
-    const ratio = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
+    const ratio = Math.min(1, collection ? Math.sqrt(5000000 / (image.naturalWidth * image.naturalHeight)) : 1, (collection ? 3600 : 1800) / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
@@ -20,7 +20,7 @@ export async function cameraJpeg(file: File) {
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", collection ? 0.96 : 0.9));
     if (!blob) throw new Error("Could not resize this photo.");
     return new File([blob], "item.jpg", { type: blob.type });
   } finally {

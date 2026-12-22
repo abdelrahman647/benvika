@@ -1,0 +1,37 @@
+import { closestSizes } from "../../lib/sizeChart";
+
+// Upright tops only, laid flat with sleeves separated from the torso.
+// Measure the middle foreground run below the armholes, not the sleeve span.
+export function measureTop(mask: Uint8ClampedArray, w:number, h:number, frameWidth:number) {
+  const widths:number[] = [];
+  const mid = Math.floor(w/2);
+  for(let k=35;k<=60;k++) {
+    const row = Math.floor(h*k/100)*w;
+    if(mask[row+mid]<128) continue;
+    let l=mid, r=mid;
+    while(l>0 && mask[row+l-1]>=128) l--;
+    while(r<w && mask[row+r]>=128) r++;
+    widths.push(r-l);
+  }
+  widths.sort((a,b)=>a-b);
+  const chest=widths[Math.floor(widths.length/2)];
+  if(widths.length<21 || widths[19]-widths[5]>chest*.10 || chest/h<.5 || chest/h>1.05) return;
+  // Ignore a raised hood or hook by measuring down from each shoulder.
+  const lengths:number[]=[];
+  for(const offset of [-.32,-.24,.24,.32]) {
+    const x=Math.round(mid+offset*chest);
+    let start=0,end=h-1;
+    while(start<h && mask[start*w+x]<128) start++;
+    while(end>start && mask[end*w+x]<128) end--;
+    lengths.push(end-start+1);
+  }
+  if(Math.min(...lengths)<h*.68 || Math.max(...lengths)-Math.min(...lengths)>h*.07) return;
+  return {width:chest/frameWidth,length:lengths.reduce((a,b)=>a+b,0)/(4*frameWidth)};
+}
+
+export function estimate(ratios:ReturnType<typeof measureTop>, cm:number) {
+  if(!ratios || !Number.isFinite(cm) || cm<=0) return;
+  const width=ratios.width*cm, length=ratios.length*cm;
+  const matches=closestSizes(width,length);
+  return {width,length,size:matches.length===1?matches[0].size:""};
+}

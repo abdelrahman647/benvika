@@ -1,3 +1,4 @@
+import { measureTop } from "./collection";
 import { photoHints, type GarmentHints } from "./garmentHints";
 import { refineMask } from "@/lib/refineMask";
 import { colorHistogram } from "@/lib/garmentColor";
@@ -107,6 +108,10 @@ export async function localCutout(photo: File, signal: AbortSignal) {
       const box = photoHints(matte, w, h, clipped, histogram.colors());
       const file = await flatten(out.canvas, box.left, box.top, box.width, box.height);
       hints.set(file, box.hints);
+      if (!box.hints.warning && !["Set","Shorts","Trousers"].includes(box.hints.category)) {
+        const dimensions = measureTop(matte,w,h,width);
+        if (dimensions) measurements.set(file,dimensions);
+      }
       out.canvas.width = 0;
       const layer: Layer = { photo, left: region.left, top: region.top, w, h, matte };
       originals.set(file, layer);
@@ -141,6 +146,8 @@ export async function localCutout(photo: File, signal: AbortSignal) {
 // Keep just the cropped alpha channel for corrections. Weak keys let discarded
 // pieces release their source and matte when the intake screen moves on.
 type Layer = { photo: File; left:number; top:number; w:number; h:number; matte:Uint8ClampedArray };
+const measurements = new WeakMap<File, NonNullable<ReturnType<typeof measureTop>>>();
+export function proportions(file:File) { return measurements.get(file); }
 const hints = new WeakMap<File, GarmentHints>();
 export function garmentHints(file:File) { return hints.get(file); }
 const originals = new WeakMap<File, Layer>();
