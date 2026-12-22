@@ -19,7 +19,7 @@ mkdirSync(".staff-export", { recursive: true });
 const dir = mkdtempSync(".staff-export/build-");
 for (const file of ["app/globals.css","app/mobile","app/size-scanner","app/intake","app/inventory","app/labels","app/pos",
   "app/dashboard","app/status","lib","public","tsconfig.json","postcss.config.js","tailwind.config.ts"]) {
-  cpSync(file, resolve(dir, file), { recursive: true, filter: source => !source.endsWith(".test.ts") });
+  cpSync(file, resolve(dir, file), { recursive: true, filter: source => source !== "public/ocr" && !source.endsWith(".test.ts") });
 }
 function write(file, data) { writeFileSync(resolve(dir, file), data); }
 write("next.config.js", 'module.exports = { output: "export", trailingSlash: true, images: { unoptimized: true } };');

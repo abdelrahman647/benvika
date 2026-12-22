@@ -35,3 +35,11 @@ export function estimate(ratios:ReturnType<typeof measureTop>, cm:number) {
   const matches=closestSizes(width,length);
   return {width,length,size:matches.length===1?matches[0].size:""};
 }
+
+export type Point = {x:number;y:number};
+export function frameWidth(points:Point[], cm:number, aspect:number) {
+  if(points.length!==2 || !(cm>0 && cm<=500) || !(aspect>0)) return 0;
+  const [a,b]=points;
+  const distance=Math.hypot(a.x-b.x,(a.y-b.y)/aspect);
+  return distance>=.08 ? cm/distance : 0;
+}

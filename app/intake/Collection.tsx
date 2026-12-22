@@ -7,7 +7,7 @@ import type {Seller} from "@/lib/types";
 import {cameraJpeg, Preview} from "./Photo";
 import {localCutout,garmentHints,proportions} from "./localCutout";
 import {estimate} from "./collection";
-import {scanProductSize} from "./autoSize";
+import Scale from "./Scale";
 
 type Piece={file:File;color:string;name:string;size:string;source:string;sku:string;url?:string};
 const field="block w-full rounded-xl border bg-white p-3 text-base";
@@ -16,7 +16,8 @@ const action="block w-full rounded-xl bg-teal-950 p-4 text-center font-bold text
 export default function Collection({seller,close}:{seller:Seller;close:()=>void}){
   const [pieces,setPieces]=useState<Piece[]>([]);
   const [price,setPrice]=useState("");
-  const [width,setWidth]=useState("");
+  const [original,setOriginal]=useState<File>();
+  const [width,setWidth]=useState(0);
   const [busy,setBusy]=useState("");
   const [error,setError]=useState("");
   const [done,setDone]=useState(false);
@@ -35,16 +36,15 @@ export default function Collection({seller,close}:{seller:Seller;close:()=>void}
     setBusy("Separating garments…");
     setError("");
     try{
-      const crops=await localCutout(await cameraJpeg(file,true),request.signal);
+      const image=await cameraJpeg(file,true);
+      const crops=await localCutout(image,request.signal);
       const rows:Piece[]=[];
       for(const {file:crop,color} of crops){
-        setBusy("Reading labels · "+(rows.length+1)+" of "+crops.length);
-        const tag=await scanProductSize(crop,request.signal).catch(()=>null);
-        if(request.signal.aborted)throw Error("Scan cancelled. Try fewer items.");
-        const size=tag?.size || "";
-        rows.push({file:crop,color,size,source:size?"Label":"",sku:generateSku(seller.slug),
+        rows.push({file:crop,color,size:"",source:"",sku:generateSku(seller.slug),
           name:[color,garmentHints(crop)?.category || "Top"].filter(Boolean).join(" ")});
       }
+      setWidth(0);
+      setOriginal(image);
       setPieces(rows);
     }catch(e){setError(e instanceof Error?e.message:"Could not process photo.")}
     finally{clearTimeout(timer);setBusy("");}
@@ -87,7 +87,7 @@ export default function Collection({seller,close}:{seller:Seller;close:()=>void}
     <p className="text-sm font-bold text-teal-800">{seller.name}</p>
     <h1 className="text-3xl font-bold">{done?pieces.length+" listed":"Add a collection"}</h1>
     {done?<Link className={action} href="/inventory">View stock</Link>:<>
-      <p>Lay up to 8 tops upright with space between them. Shoot straight down. Keep tags visible.</p>
+      <p>Lay up to 8 tops upright with space between them. Shoot straight down. Spread sleeves away from the body and place a ruler flat beside the garments. Exclude the ruler if detected as an item.</p>
       <fieldset disabled={!!busy || locked} className="space-y-4">
         <div className="grid grid-cols-2 gap-2">
           {["Take photo","Choose photo"].map((title,i)=><label key={title} className={action}>{title}
@@ -98,11 +98,7 @@ export default function Collection({seller,close}:{seller:Seller;close:()=>void}
         <label className="block font-semibold">Price per garment (EGP)
           <input className={field} inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value.replace(",","."))}/>
         </label>
-        <details className="rounded-xl border bg-white p-3">
-          <summary className="font-semibold">Estimate sizes without tags</summary>
-          <p className="my-2 text-sm">Measure the full width of the scene from the left to right photo edge. Keep the camera level. Spread sleeves away from the body. Recheck estimates against your tops chart.</p>
-          <label>Full photo width (cm)<input className={field} inputMode="decimal" value={width} onChange={e=>setWidth(e.target.value.replace(",","."))}/></label>
-        </details>
+        {original && <Scale file={original} onScale={setWidth}/>}
         {!!ready.length && <p className="font-bold">{ready.length} detected · Check each cut and size</p>}
         {ready.map((p,i)=><section key={p.sku} className="space-y-2 rounded-2xl border bg-white p-3">
           <Preview photo={p.file}/>
@@ -110,11 +106,11 @@ export default function Collection({seller,close}:{seller:Seller;close:()=>void}
           <label className="block">Name<input className={field} maxLength={120} value={p.name} onChange={e=>patch(i,{name:e.target.value})}/></label>
           <div className="grid grid-cols-2 gap-2">
             <label>Color<input className={field} maxLength={50} value={p.color} onChange={e=>patch(i,{color:e.target.value})}/></label>
-            <label>Size<select className={field} value={p.size} onChange={e=>patch(i,{size:e.target.value,source:"Manual"})}>
+            <label>Size<select className={field} value={p.size} onChange={e=>patch(i,{size:e.target.value,source:e.target.value?"Manual":""})}>
               <option value="">Pick size</option>{sizes.map(s=><option key={s}>{s}</option>)}
             </select></label>
           </div>
-          <div className="flex justify-between text-sm"><span>{p.source || (p.fit?"Estimate · "+p.fit.width.toFixed(1)+" × "+p.fit.length.toFixed(1)+" cm":"Check size")}</span>
+          <div className="flex justify-between text-sm"><span>{p.fit ? "Chest "+p.fit.width.toFixed(1)+" cm · Length "+p.fit.length.toFixed(1)+" cm · "+(p.source || p.fit.size || "Check size") : p.source || (width?"Check fit manually":"Set photo scale")}</span>
           <button className="underline" onClick={()=>setPieces(old=>old.filter(x=>x.sku!==p.sku))}>Exclude</button></div>
         </section>)}
       </fieldset>

@@ -18,7 +18,7 @@ rmSync(src, { recursive: true, force: true });
 mkdirSync(src, { recursive: true });
 for (const file of ["app/globals.css","app/mobile","app/size-scanner","app/intake","app/inventory","app/labels","app/pos",
   "app/dashboard","app/status","lib","public","tsconfig.json","postcss.config.js","tailwind.config.ts"]) {
-  cpSync(file, resolve(src, file), { recursive: true, filter: s => !s.endsWith(".test.ts") });
+  cpSync(file, resolve(src, file), { recursive: true, filter: s => s !== "public/ocr" && !s.endsWith(".test.ts") });
 }
 function write(file, data) { writeFileSync(resolve(src, file), data); }
 write("next.config.js", 'module.exports = { output: "export", trailingSlash: true, images: { unoptimized: true } };');

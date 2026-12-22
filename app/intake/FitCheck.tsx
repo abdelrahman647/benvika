@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { closestSizes, findSize, normalizeTag, sizeChart } from "@/lib/sizeChart";
 import { fitSuggestion, type FitMeasurement } from "./fitSize";
 
-export default function FitCheck({ tag, onAutoFit, onChooseFit }: {
+export default function FitCheck({ photoFit, tag, onAutoFit, onChooseFit }: {
+  photoFit?: FitMeasurement;
   tag: string;
   /** Called when the measurements yield a unique chart size; the form decides whether to fill it in. */
   onAutoFit?: (size: string | null) => void;
@@ -22,7 +23,7 @@ export default function FitCheck({ tag, onAutoFit, onChooseFit }: {
 
   // Only measurements of the garment may set its stock size.
   const item: FitMeasurement | null = actual ? { width: actualWidth, length: actualLength } : null;
-  const suggestion = fitSuggestion(item);
+  const suggestion = fitSuggestion(values[2] || values[3] ? item : photoFit);
   useEffect(() => {
     onAutoFit?.(suggestion.auto);
   }, [suggestion.auto, onAutoFit]);

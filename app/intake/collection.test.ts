@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {estimate,measureTop} from './collection';
+import {estimate,measureTop,frameWidth} from './collection';
 it('ignores separated sleeves and uses the actual frame scale',()=>{
   const mask=new Uint8ClampedArray(200*140);
   for(let y=0;y<140;y++){
@@ -14,4 +14,9 @@ it('ignores separated sleeves and uses the actual frame scale',()=>{
 });
 it('does not guess on chart boundaries',()=>{
   expect(estimate({width:.54,length:.71},100)?.size).toBe("");
+});
+it("calibrates horizontal and vertical ruler marks on a landscape photo",()=>{
+  expect(frameWidth([{x:0,y:0},{x:.25,y:0}],30,2)).toBe(120);
+  expect(frameWidth([{x:0,y:0},{x:0,y:.5}],30,2)).toBe(120);
+  expect(frameWidth([{x:0,y:0},{x:.01,y:0}],30,2)).toBe(0);
 });
