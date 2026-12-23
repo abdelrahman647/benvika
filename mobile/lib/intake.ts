@@ -1,3 +1,4 @@
+import * as Crypto from "expo-crypto";
 import { generateSku } from "./sku";
 import { supabase } from "./supabase";
 import type { Seller } from "./types";
@@ -33,11 +34,11 @@ export async function submitItem(input: {
   const { seller, photo, name, color, size, price } = input;
   const bucket = supabase.storage.from("item-images");
   const { bytes, contentType } = await readPhotoBytes(photo);
-  let sku = generateSku(seller.slug);
+  let sku = generateSku(seller.slug, Crypto.getRandomBytes);
 
   for (let attempt = 0; attempt <= 3; attempt++) {
     if (attempt > 0) {
-      sku = generateSku(seller.slug);
+      sku = generateSku(seller.slug, Crypto.getRandomBytes);
     }
 
     const path = `${sku}.jpg`;

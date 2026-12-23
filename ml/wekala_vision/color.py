@@ -113,7 +113,8 @@ def dominant_colors(
         if np.any(keep):
             lab = lab[keep]
 
-    n_clusters = min(k, lab.shape[0])
+    n_distinct = len(np.unique(np.round(lab, decimals=2), axis=0))
+    n_clusters = min(k, lab.shape[0], n_distinct)
     if n_clusters <= 1:
         mean_lab = lab.mean(axis=0)
         return {"color": nearest_palette_name(mean_lab), "secondary_color": None}
