@@ -1,0 +1,7 @@
+opencv-contrib-python
+numpy
+scikit-learn
+pillow
+rembg
+onnxruntime
+pytest
