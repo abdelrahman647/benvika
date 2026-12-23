@@ -1,4 +1,4 @@
--- ============================================================================
+-- OUTDATED, never run; see supabase/migrations
 -- ⚠️ OUTDATED SCHEMA WARNING ⚠️
 -- This schema.sql is outdated and kept for reference only.
 -- Do NOT execute this file directly against production databases, as newer

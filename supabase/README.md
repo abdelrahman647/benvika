@@ -8,6 +8,8 @@
 4. Copy and paste the contents of `schema.sql`
 5. Click **Run**
 
+> **Note:** `supabase/schema.sql` is outdated. Use the migration files in `supabase/migrations/` instead.
+
 ## 2. Create Storage Bucket for Item Images
 
 ### Option A: Via Dashboard
@@ -64,7 +66,28 @@ USING (bucket_id = 'item-images' AND auth.role() = 'anon');
    - `NEXT_PUBLIC_SUPABASE_URL` - Your project URL (e.g., `https://xxxx.supabase.co`)
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY` - Your anon/public API key
 
-## 5. Verify Setup
+## 5. Database Migrations
+
+This directory contains production-ready database migrations and structure definitions for WekalaOS.
+
+### Safety Notice
+- **DO NOT** execute the legacy `supabase/schema.sql` on production databases.
+- Always run `supabase/verify.sql` first to inspect the current state of tables, RLS policies, functions, and storage buckets before applying any changes.
+- Ensure authentication providers and private schemas (`wekala_private`) such as `is_wekala_staff()` and staff allowlists remain intact.
+
+### Migration Files
+- `migrations/0001_baseline.sql` - Initial schema setup (create when ready from verify.sql output)
+- `migrations/0002_staff_intake_guard.sql` - Staff intake guard policy
+- `migrations/0003_sales_ledger.sql` - Sales ledger and sell_item function
+- `checks/sales_rollout_check.sql` - Verification queries for sales rollout
+
+### Reproduction Steps
+1. Open your Supabase project dashboard.
+2. Navigate to the **SQL Editor**.
+3. Run `supabase/verify.sql` to audit the live schema state.
+4. Apply any pending migrations in numerical order.
+
+### 6. Verify Setup
 
 1. Run `npm run dev`
 2. Visit `http://localhost:3000`
