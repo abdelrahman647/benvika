@@ -1,0 +1,4 @@
+photo,shirt_index,tag_size,chest_width_cm,color
+example_01.jpg,0,M,53.5,black
+example_01.jpg,1,L,56.0,white
+example_01.jpg,2,XL,59.5,navy

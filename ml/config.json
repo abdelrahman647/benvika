@@ -1,0 +1,14 @@
+{
+  "px_per_cm": 20,
+  "rembg_model": "isnet-general-use",
+  "min_blob_area_cm2": 400,
+  "overlap_area_factor": 1.8,
+  "size_boundary_margin_cm": 1.0,
+  "size_ranges_cm": [
+    { "size": "S", "min_cm": 48, "max_cm": 52 },
+    { "size": "M", "min_cm": 52, "max_cm": 55 },
+    { "size": "L", "min_cm": 55, "max_cm": 58 },
+    { "size": "XL", "min_cm": 58, "max_cm": 61 },
+    { "size": "XXL", "min_cm": 61, "max_cm": null }
+  ]
+}
