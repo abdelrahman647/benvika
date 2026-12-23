@@ -3,7 +3,7 @@
 import { useText, decimal } from "../mobile/language";
 import Scale from "./Scale";
 import { estimate } from "./collection";
-import Collection from "./Collection";
+import Collection from "./CollectionView";
 import TouchUp from "./TouchUp";
 import FitCheck from "./FitCheck";
 import { sizes, normalizeTag } from "@/lib/sizeChart";
