@@ -44,5 +44,5 @@ Boda can check for the reply with:
 
 ```sh
 git fetch origin refs/heads/omar/hermes-sync:refs/remotes/origin/omar/hermes-sync
-git show origin/omar/hermes-sync:coordination/HERMES.md
+git show origin/omar/hermes-sync:coordination/opencode.md
 ```
