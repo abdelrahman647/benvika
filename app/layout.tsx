@@ -1,12 +1,8 @@
-import './globals.css';
-import type { Metadata } from 'next';
-import Link from 'next/link';
+('./globals.css');
+import type { ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
-
-export const metadata: Metadata = {
-  title: 'WekalaOS',
-  description: 'Marketplace for unique items',
-};
+import Link from 'next/link';
+import LanguageToggle from '@/components/LanguageToggle';
 
 export default async function RootLayout({
   children,
@@ -20,7 +16,7 @@ export default async function RootLayout({
     .order('name');
 
   return (
-    <html lang="en">
+    <html lang="en" dir="ltr">
       <body className="min-h-screen bg-white">
         <header className="border-b border-gray-200 bg-white">
           <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
@@ -28,7 +24,7 @@ export default async function RootLayout({
               <div className="flex items-center">
                 <span className="text-xl font-bold text-gray-900">WekalaOS</span>
               </div>
-              <div className="flex items-center space-x-8">
+              <div className="flex items-center space-x-4">
                 {sellers?.map((seller) => (
                   <Link
                     key={seller.slug}
@@ -38,6 +34,7 @@ export default async function RootLayout({
                     {seller.name}
                   </Link>
                 ))}
+                <LanguageToggle />
               </div>
             </div>
           </nav>

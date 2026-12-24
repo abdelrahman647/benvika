@@ -1,49 +1,83 @@
+"use client";
+
 import { supabase } from '@/lib/supabase';
 import Image from 'next/image';
 import Link from 'next/link';
 import { sizeChart, SizeChartEntry } from '@/lib/sizeChart';
 import { notFound } from 'next/navigation';
-
-export const revalidate = 10;
+import { useEffect, useState } from 'react';
+import { translate } from '@/lib/publicLanguage';
 
 interface PageProps {
   params: Promise<{ sku: string }>;
 }
 
-export default async function ItemPage({ params }: PageProps) {
-  const { sku } = await params;
+interface Item {
+  sku: string;
+  name: string | null;
+  color: string | null;
+  size: string | null;
+  price: number | null;
+  image_url: string | null;
+  status: string;
+  seller_id: string;
+  sellers: { id: string; name: string; slug: string }[] | { id: string; name: string; slug: string } | null;
+}
 
-  const { data: item, error } = await supabase
-    .from('items')
-    .select(`
-      sku,
-      name,
-      color,
-      size,
-      price,
-      image_url,
-      status,
-      seller_id,
-      sellers!inner (
-        id,
-        name,
-        slug
-      )
-    `)
-    .eq('sku', sku)
-    .single();
+export default function ItemPage({ params }: PageProps) {
+  const [item, setItem] = useState<Item | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  if (error || !item) {
+  useEffect(() => {
+    const fetchData = async () => {
+      setLoading(true);
+
+      const { sku } = await params;
+
+      const { data: itemData, error } = await supabase
+        .from('items')
+        .select(`
+          sku,
+          name,
+          color,
+          size,
+          price,
+          image_url,
+          status,
+          seller_id,
+          sellers!inner (
+            id,
+            name,
+            slug
+          )
+        `)
+        .eq('sku', sku)
+        .single();
+
+      if (error || !itemData) {
+        notFound();
+        return;
+      }
+
+      setItem(itemData as Item);
+      setLoading(false);
+    };
+
+    fetchData();
+  }, [params]);
+
+  if (loading) {
     return (
       <div className="text-center py-12">
-        <h1 className="text-2xl font-bold text-gray-900 mb-4">This item is no longer available</h1>
-        <p className="text-gray-500 mb-6">The item you're looking for doesn't exist or has been sold.</p>
-        <Link
-          href="/"
-          className="inline-block px-6 py-3 bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors"
-        >
-          Browse all items
-        </Link>
+        <p className="text-gray-500">{translate("Loading…")}</p>
+      </div>
+    );
+  }
+
+  if (!item) {
+    return (
+      <div className="text-center py-12">
+        <p className="text-gray-500">{translate("Item not found")}</p>
       </div>
     );
   }
@@ -53,7 +87,7 @@ export default async function ItemPage({ params }: PageProps) {
   const isSold = item.status === 'sold';
 
   // Find size chart entry for this item's size
-  const itemSizeChart = item.size ? sizeChart.find(s => s.size.toLowerCase() === item.size.toLowerCase()) : null;
+  const itemSizeChart = item.size ? sizeChart.find(s => s.size.toLowerCase() === (item.size as string).toLowerCase()) : null;
 
   return (
     <div className="max-w-4xl mx-auto">
@@ -63,7 +97,7 @@ export default async function ItemPage({ params }: PageProps) {
           {item.image_url ? (
             <Image
               src={item.image_url}
-              alt={item.name || 'Item'}
+              alt={item.name || translate("Item") || 'Product'}
               fill
               className="object-cover"
               priority
@@ -87,11 +121,11 @@ export default async function ItemPage({ params }: PageProps) {
               </svg>
             </div>
           )}
-          
+
           {isSold && (
             <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
               <span className="text-white text-2xl font-bold px-6 py-3 bg-red-600 rounded-lg">
-                SOLD
+                {translate("SOLD")}
               </span>
             </div>
           )}
@@ -99,7 +133,7 @@ export default async function ItemPage({ params }: PageProps) {
 
         {/* Details Section */}
         <div className="space-y-6">
-          <h1 className="text-3xl font-bold text-gray-900">{item.name || 'Untitled Item'}</h1>
+          <h1 className="text-3xl font-bold text-gray-900">{item.name || translate("Untitled Item")}</h1>
 
           <div className="flex items-center gap-4 text-gray-600">
             {item.color && (
@@ -115,12 +149,12 @@ export default async function ItemPage({ params }: PageProps) {
           </div>
 
           <div className="text-3xl font-bold text-gray-900">
-            {item.price != null ? `${item.price.toFixed(2)} EGP` : 'Price not set'}
+            {item.price != null ? `${item.price.toFixed(2)} EGP` : translate("Price not set")}
           </div>
 
           {seller && (
             <div className="pt-4 border-t border-gray-200">
-              <p className="text-gray-500 text-sm">Sold by</p>
+              <p className="text-gray-500 text-sm">{translate("Sold by")}</p>
               <Link
                 href={`/seller/${seller.slug}`}
                 className="text-lg font-semibold text-gray-900 hover:text-gray-700 transition-colors inline-block mt-1"
@@ -132,21 +166,21 @@ export default async function ItemPage({ params }: PageProps) {
 
           {isSold && (
             <div className="p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-              <p className="font-medium">This item has been sold.</p>
+              <p className="font-medium">{translate("This item has been sold.")}</p>
             </div>
           )}
 
           {/* Size Chart */}
           {item.size && (
             <section className="pt-6 border-t border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Size Chart</h2>
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">{translate("Size Chart")}</h2>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm text-left">
                   <thead>
                     <tr className="border-b border-gray-200">
-                      <th className="pb-2 font-medium text-gray-500">Size</th>
-                      <th className="pb-2 font-medium text-gray-500">Chest Width (cm)</th>
-                      <th className="pb-2 font-medium text-gray-500">Length (cm)</th>
+                      <th className="pb-2 font-medium text-gray-500">{translate("Size")}</th>
+                      <th className="pb-2 font-medium text-gray-500">{translate("Chest Width (cm)")}</th>
+                      <th className="pb-2 font-medium text-gray-500">{translate("Length (cm)")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -167,8 +201,8 @@ export default async function ItemPage({ params }: PageProps) {
               </div>
               {itemSizeChart && (
                 <p className="mt-3 text-sm text-gray-600">
-                  This item is size <span className="font-medium">{itemSizeChart.size}</span>:
-                  Chest {itemSizeChart.chestWidthCm}cm, Length {itemSizeChart.lengthCm}cm.
+                  {translate("This item is size")} <span className="font-medium">{itemSizeChart.size}</span>:
+                  {translate("Chest Width (cm)")}: {itemSizeChart.chestWidthCm}, {translate("Length (cm)")}: {itemSizeChart.lengthCm}.
                 </p>
               )}
             </section>

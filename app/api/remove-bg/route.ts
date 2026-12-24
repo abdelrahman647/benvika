@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   }
 
   const form = await request.formData().catch(() => null);
-  const file = form?.get("file");
+  const file = (form as FormData)?.get("file");
   if (!(file instanceof File) || !file.size || !file.type.startsWith("image/")) {
     return Response.json({ error: "An image is required." }, { status: 400 });
   }
