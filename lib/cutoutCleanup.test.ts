@@ -136,6 +136,31 @@ describe("cleanCutout", () => {
     expect(result.alpha[40 * scene.width + 80]).toBe(255);
   });
 
+  it("removes a perforated stand strip while keeping the garment legs it runs between", () => {
+    const scene = createScene(400, 400);
+    scene.rect(40, 80, 170, 360, NAVY); // left leg
+    scene.rect(180, 80, 210, 360, [23, 25, 36]); // stand strip touching the right leg
+    scene.rect(210, 80, 340, 360, NAVY); // right leg
+    scene.rect(192, 150, 200, 170, WHITE, 0); // two enclosed slots
+    scene.rect(192, 210, 200, 230, WHITE, 0);
+
+    const result = cleanCutout(scene.data, scene.width, scene.height, {
+      standStripWidthFraction: 0.08,
+      pruneRadiusFraction: 0,
+    });
+
+    expect(result.stats.standRemoved).toBeGreaterThan(0);
+    // Strip is gone at both slot rows and in the rows between them.
+    for (const y of [85, 160, 200, 220, 350]) {
+      for (let x = 180; x <= 209; x++) {
+        expect(result.alpha[y * scene.width + x]).toBe(0);
+      }
+    }
+    // The two garment legs are intact.
+    expect(result.alpha[200 * scene.width + 100]).toBe(255);
+    expect(result.alpha[200 * scene.width + 300]).toBe(255);
+  });
+
   it("clears translucent halo pixels around a removed protrusion", () => {
     const scene = createScene();
     scene.rect(40, 80, 160, 180, NAVY);

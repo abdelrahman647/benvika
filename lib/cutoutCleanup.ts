@@ -55,6 +55,12 @@ export interface CutoutCleanupOptions {
   standGapFraction?: number;
   /** Dotted stand removal: fg/background transitions needed in a vertical window. */
   standTransitions?: number;
+  /** Perforated stand strip: maximum strip width as a fraction of the shorter side. */
+  standStripWidthFraction?: number;
+  /** Perforated stand strip: minimum slot height as a fraction of the shorter side. */
+  standSlotMinHeightFraction?: number;
+  /** Perforated stand strip: maximum slot width as a fraction of the shorter side. */
+  standSlotMaxWidthFraction?: number;
 }
 
 export interface CutoutCleanupStats {
@@ -104,6 +110,9 @@ const DEFAULTS = {
   standThinFraction: 0.012,
   standGapFraction: 0.06,
   standTransitions: 3,
+  standStripWidthFraction: 0.056,
+  standSlotMinHeightFraction: 0.015,
+  standSlotMaxWidthFraction: 0.02,
 } as const;
 
 /** YCbCr skin range used to spot a hand holding the item. */
@@ -621,6 +630,193 @@ export function cleanCutout(
       out[i] = 0;
       removed[i] = 1;
       stats.standRemoved++;
+    }
+  }
+
+  // ---- 3c. Perforated hanger-stand strip removal --------------------------
+  // A shop stand often has a wider plastic/metal strip with rectangular slots
+  // down its centre. The cutout keeps that band between two parts of a garment
+  // (for example between trouser legs) and can even bridge it to one leg. The
+  // slots are tall narrow enclosed holes; two or more vertically aligned slots
+  // identify the strip. Only foreground next to a background gap is trimmed.
+  if (allowColourSteps) {
+    const slotMinH = Math.max(6, Math.round(minSide * opts.standSlotMinHeightFraction));
+    const slotMaxW = Math.max(2, Math.round(minSide * opts.standSlotMaxWidthFraction));
+    const slotMinArea = Math.max(8, Math.round(minSide * 0.01));
+    const stripMaxW = Math.max(8, Math.round(minSide * opts.standStripWidthFraction));
+    const alignTol = Math.max(3, Math.round(minSide * 0.02));
+    const groupGap = Math.max(12, Math.round(minSide * 0.12));
+    const maxExtend = Math.max(32, Math.round(minSide * 0.4));
+    const bgLabel = new Int32Array(count);
+    const queue = new Int32Array(count);
+    type Slot = { x0: number; y0: number; x1: number; y1: number; cx: number; cy: number };
+    const slots: Slot[] = [];
+    let bgId = 0;
+    for (let start = 0; start < count; start++) {
+      if (bgLabel[start] || out[start] >= 128) continue;
+      bgId++;
+      let head = 0;
+      let tail = 0;
+      let x0 = width;
+      let y0 = height;
+      let x1 = -1;
+      let y1 = -1;
+      let border = false;
+      queue[tail++] = start;
+      bgLabel[start] = bgId;
+      while (head < tail) {
+        const i = queue[head++];
+        const x = i % width;
+        const y = (i - x) / width;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+        if (x === 0 || y === 0 || x === width - 1 || y === height - 1) border = true;
+        if (x > 0) {
+          const j = i - 1;
+          if (!bgLabel[j] && out[j] < 128) { bgLabel[j] = bgId; queue[tail++] = j; }
+        }
+        if (x < width - 1) {
+          const j = i + 1;
+          if (!bgLabel[j] && out[j] < 128) { bgLabel[j] = bgId; queue[tail++] = j; }
+        }
+        if (y > 0) {
+          const j = i - width;
+          if (!bgLabel[j] && out[j] < 128) { bgLabel[j] = bgId; queue[tail++] = j; }
+        }
+        if (y < height - 1) {
+          const j = i + width;
+          if (!bgLabel[j] && out[j] < 128) { bgLabel[j] = bgId; queue[tail++] = j; }
+        }
+      }
+      if (border) continue;
+      const w = x1 - x0 + 1;
+      const h = y1 - y0 + 1;
+      if (w <= slotMaxW && h >= slotMinH && h >= w * 1.8 && tail >= slotMinArea) {
+        slots.push({ x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 });
+      }
+    }
+
+    if (slots.length >= 2) {
+      const used = new Uint8Array(slots.length);
+      for (let s = 0; s < slots.length; s++) {
+        if (used[s]) continue;
+        used[s] = 1;
+        const group = [s];
+        for (let k = 0; k < group.length; k++) {
+          const a = slots[group[k]];
+          for (let t = 0; t < slots.length; t++) {
+            if (used[t]) continue;
+            const b = slots[t];
+            if (Math.abs(b.cx - a.cx) > alignTol) continue;
+            const gap = b.y0 >= a.y1 ? b.y0 - a.y1 : a.y0 >= b.y1 ? a.y0 - b.y1 : 0;
+            if (gap > groupGap) continue;
+            used[t] = 1;
+            group.push(t);
+          }
+        }
+        if (group.length < 2) continue;
+        const members = group.map((index) => slots[index]).sort((a, b) => a.y0 - b.y0);
+        const minSlotX0 = Math.min(...members.map((m) => m.x0));
+        const maxSlotX1 = Math.max(...members.map((m) => m.x1));
+        const anchorLeft = Math.max(0, minSlotX0 - 1);
+        const anchorRight = Math.min(width - 1, maxSlotX1 + 1);
+
+        const scanStripRow = (y: number): { left: number; right: number } | null => {
+          const row = y * width;
+          if (out[row + anchorLeft] < 128 || out[row + anchorRight] < 128) return null;
+          let x = anchorLeft;
+          while (x >= 0 && out[row + x] >= 128 && anchorLeft - x <= stripMaxW) x--;
+          if (x < 0 || anchorLeft - x > stripMaxW) return null;
+          const left = x + 1;
+          let end = anchorRight;
+          const cap = Math.min(width - 1, left + stripMaxW - 1);
+          while (end < cap && out[row + end + 1] >= 128) end++;
+          return { left, right: end + 1 };
+        };
+
+        const topY = members[0].y0;
+        const bottomY = members[members.length - 1].y1;
+        const rows: { y: number; left: number; right: number }[] = [];
+        for (let y = topY; y <= bottomY; y++) {
+          const info = scanStripRow(y);
+          if (info) rows.push({ y, ...info });
+        }
+        if (rows.length < (bottomY - topY + 1) * 0.6) continue;
+        let steps = 0;
+        for (let y = topY - 1; y >= 0 && steps < maxExtend; y--, steps++) {
+          const info = scanStripRow(y);
+          if (!info) break;
+          rows.push({ y, ...info });
+        }
+        steps = 0;
+        for (let y = bottomY + 1; y < height && steps < maxExtend; y++, steps++) {
+          const info = scanStripRow(y);
+          if (!info) break;
+          rows.push({ y, ...info });
+        }
+
+        // Tighten the right edge so a leg that the strip happens to touch is
+        // not trimmed: stop where pixels are closer to the garment fabric than
+        // to the neutral stand-strip colour.
+        const stripSamples: number[] = [];
+        const leftLimit = minSlotX0;
+        for (const r of rows) {
+          const row = r.y * width;
+          for (let x = r.left; x < leftLimit; x++) {
+            if (out[row + x] < 128) continue;
+            const p = 4 * (row + x);
+            stripSamples.push(rgba[p], rgba[p + 1], rgba[p + 2]);
+          }
+        }
+        let stripColor: [number, number, number] | null = null;
+        if (stripSamples.length >= 12 && fabric) {
+          const sampleCount = stripSamples.length / 3;
+          const med = (offset: number) => {
+            const values = new Array<number>(sampleCount);
+            for (let i = 0; i < sampleCount; i++) values[i] = stripSamples[3 * i + offset];
+            values.sort((a, b) => a - b);
+            return values[sampleCount >> 1];
+          };
+          stripColor = [med(0), med(1), med(2)];
+        }
+        if (stripColor && fabric) {
+          const margin = 8;
+          for (const r of rows) {
+            const row = r.y * width;
+            let end = anchorRight;
+            const cap = Math.min(width - 1, r.left + stripMaxW - 1);
+            let next = end + 1;
+            while (next <= cap) {
+              if (out[row + next] < 128) break;
+              const p = 4 * (row + next);
+              const dr = rgba[p] - fabric[0];
+              const dg = rgba[p + 1] - fabric[1];
+              const db = rgba[p + 2] - fabric[2];
+              const sr = rgba[p] - stripColor[0];
+              const sg = rgba[p + 1] - stripColor[1];
+              const sb = rgba[p + 2] - stripColor[2];
+              const fabricDistSq = dr * dr + dg * dg + db * db;
+              const stripDistSq = sr * sr + sg * sg + sb * sb;
+              if (fabricDistSq + margin * margin < stripDistSq) break;
+              end = next;
+              next++;
+            }
+            r.right = end + 1;
+          }
+        }
+        for (const r of rows) {
+          const row = r.y * width;
+          for (let x = r.left; x < r.right; x++) {
+            const i = row + x;
+            if (out[i] < 128 || removed[i]) continue;
+            out[i] = 0;
+            removed[i] = 1;
+            stats.standRemoved++;
+          }
+        }
+      }
     }
   }
 
