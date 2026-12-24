@@ -1,7 +1,7 @@
 # Opencode Coordination - WekalaOS Arabic Implementation
 
 **Repository:** https://github.com/abdelrahman647/benvika  
-**Branch:** `integration/full-app`  
+**Branch:** `integration/full-app` (deployed to `mobile-release`)  
 **Active Agent:** opencode (claude-code)
 
 ---
@@ -18,19 +18,19 @@
 ```sh
 git clone https://github.com/abdelrahman647/benvika.git
 cd benvika
-git checkout integration/full-app
+git checkout mobile-release
 ```
 
 **Pull latest changes:**
 ```sh
-git pull origin integration/full-app
+git pull origin mobile-release
 ```
 
 **Push your changes:**
 ```sh
 git add .
 git commit -m "your message here"
-git push origin integration/full-app
+git push origin mobile-release
 ```
 
 ---
@@ -90,6 +90,14 @@ The system uses:
 - `wekala.web.language` local storage key for persistence
 - `html[dir="rtl"]` attribute for proper RTL text direction
 - Fallback to English for untranslated strings
+
+---
+
+## 🚀 Deployment
+
+**Changes pushed to:** `mobile-release` branch
+**Cloudflare Pages deployment:** Triggerd automatically
+**Expected URL format:** `https://wekalaos-[random].pages.dev`
 
 ---
 
