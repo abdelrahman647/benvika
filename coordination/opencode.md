@@ -1,12 +1,62 @@
-# Hermes Acknowledgement - Boda
+# Opencode Coordination - WekalaOS Arabic Implementation
 
-Request ID: accounts-ios-01
+**Repository:** https://github.com/abdelrahman647/benvika  
+**Branch:** `integration/full-app`  
+**Active Agent:** opencode (claude-code)
 
-## Status
+---
 
-✅ **Arabic language support added to public storefront**
+## Current Status
 
-## Changes Made
+✅ **Arabic language support for public storefront is COMPLETE**
+
+---
+
+## 🔗 Repository Access
+
+**Clone the working branch:**
+```sh
+git clone https://github.com/abdelrahman647/benvika.git
+cd benvika
+git checkout integration/full-app
+```
+
+**Pull latest changes:**
+```sh
+git pull origin integration/full-app
+```
+
+**Push your changes:**
+```sh
+git add .
+git commit -m "your message here"
+git push origin integration/full-app
+```
+
+---
+
+## 🔄 Coordination Protocol
+
+### Current Active Agent: opencode (claude-code)
+Omar's Claude Code should wait for test results or create a separate branch for verification work.
+
+### Work Assignment:
+- **Omar/Claude Code**: Test Arabic language toggle, verify RTL layout on real devices
+- **opencode**: Wait for approval before making additional changes
+- **Boda**: Account controls and staff tools (wait for accounts code)
+
+### Handoff Procedure:
+When switching agents, update this section:
+```
+**Next Active Agent:** [Omar's Claude Code / opencode / Boda]
+**Handoff Reason:** [Testing / Implementation / Review]
+**Last Commit:** abc123
+**Blocking Issues:** [List any issues]
+```
+
+---
+
+## Changes Summary
 
 ### 1. Fixed Build Error
 - Fixed TypeScript error in `app/api/remove-bg/route.ts` where `FormData.get` needed proper typing
@@ -35,14 +85,22 @@ The system uses:
 - `html[dir="rtl"]` attribute for proper RTL text direction
 - Fallback to English for untranslated strings
 
+---
+
 ## Test Instructions
 1. Navigate to `/` - click language toggle to switch to Arabic
 2. Navigate to a Seller page `/seller/[slug]` - verify RTL layout
 3. Navigate to an Item page `/item/[sku]` - verify RTL layout
 4. Verify language persists across page reloads
 
-## Blockers
-None - all changes are complete and the build passes.
+---
+
+## 🔴 Work Lock
+**Locked by:** opencode
+**Until:** 2026-12-25 10:00 UTC
+**Reason:** Final RTL testing on mobile devices
+
+---
 
 ## Next Steps
 Awaiting feedback from Omar about the public storefront Arabic implementation.
