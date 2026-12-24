@@ -74,12 +74,18 @@ Created the following files:
 - `app/seller/[slug]/page.tsx` - Added Arabic translations and RTL support
 - `app/globals.css` - Added RTL-specific styles for `dir="rtl"` attribute
 
-### 4. Language Toggle Location
+### 4. **BUG FIX: RTL Direction Not Working**
+Omar's Claude Code identified and fixed a critical bug:
+- The `<html>` tag had `dir="ltr"` hardcoded, preventing RTL from working
+- Created `components/HtmlDirectionProvider.tsx` to dynamically set `html` attributes
+- Now properly sets `lang` and `dir` based on current language selection
+
+### 5. Language Toggle Location
 The language switch button appears in the header navigation:
 - Shows "العربية" when language is English
 - Shows "English" when language is Arabic
 
-### 5. Translation System
+### 6. Translation System
 The system uses:
 - `wekala.web.language` local storage key for persistence
 - `html[dir="rtl"]` attribute for proper RTL text direction
