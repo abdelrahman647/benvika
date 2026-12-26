@@ -1,3 +1,5 @@
+import calibration from "./colorCalibration.json";
+const learned:Record<string, number[]> = calibration;
 // Representative fabric shades. Pool similar shades before choosing a winner.
 const shades: Record<string, number[]> = {
   Black: [0x171719, 0x343437], Grey: [0x55565a, 0x898988, 0xbababc],
@@ -11,7 +13,7 @@ const shades: Record<string, number[]> = {
   Pink: [0xf78eba, 0xffc6d2, 0xe42c91],
 };
 const palette = Object.entries(shades).flatMap(([name, colors]) =>
-  colors.map(c => ({name, r:c >> 16, g:(c >> 8) & 255, b:c & 255})));
+  [...colors, ...(learned[name] ?? [])].map(c => ({name, r:c >> 16, g:(c >> 8) & 255, b:c & 255})));
 
 export function colorHistogram() {
   const counts = new Map<string, number>();

@@ -43,3 +43,17 @@ export function frameWidth(points:Point[], cm:number, aspect:number) {
   const distance=Math.hypot(a.x-b.x,(a.y-b.y)/aspect);
   return distance>=.08 ? cm/distance : 0;
 }
+
+// Cleanup may remove a hand or stand on just one side. Recenter the
+// measurement window on the surviving garment without rescaling the photo.
+export function measureVisibleTop(mask:Uint8ClampedArray, stride:number, frameWidth:number,
+  box:{left:number;top:number;width:number;height:number}) {
+  const {left,top,width,height}=box;
+  if (width===stride && height*stride===mask.length) return measureTop(mask,stride,height,frameWidth);
+  const visible=new Uint8ClampedArray(width*height);
+  for(let y=0;y<height;y++){
+    const start=(top+y)*stride+left;
+    visible.set(mask.subarray(start,start+width),y*width);
+  }
+  return measureTop(visible,width,height,frameWidth);
+}
